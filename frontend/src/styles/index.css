@@ -55,3 +55,9 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Map: plain square controls and a bare popup (EventBox draws the box) */
+.event-popup .maplibregl-popup-content { padding: 0; border-radius: 0; box-shadow: 0 6px 20px rgb(59 18 48 / 0.18); }
+.event-popup { z-index: 2; }
+.maplibregl-ctrl-group.maplibregl-ctrl-group { border-radius: 0; box-shadow: none; border: 1px solid #bfaab8; }
+.maplibregl-ctrl-group button { width: 34px; height: 34px; }

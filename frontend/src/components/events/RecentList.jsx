@@ -1,86 +1,45 @@
-import { Clock, MapPin } from 'lucide-react';
-import { Card, CardBody, CardHeader, CardTitle } from '../ui/Card';
-import Badge from '../ui/Badge';
-import { CATEGORY_COLOR, CATEGORY_LABEL } from '../../services/dummyEvents';
+import { useEffect, useRef } from 'react';
+import { CATEGORY_COLOR, CATEGORY_LABEL } from '../../config/categories';
 import { cn } from '../../utils/cn';
 
-/**
- * RecentList — vertical list of events ordered by time, clicking selects and
- * focuses the globe. Virtualization deferred until row count > 200 (current
- * dummy set is 35; real backend will paginate via cursor).
- *
- * Phase 3D — item 3.12
- */
 export default function RecentList({ events, selectedId, onSelect }) {
+  const selectedRef = useRef(null);
+  useEffect(() => {
+    // Scroll only the list; scrollIntoView would also move the page on phones.
+    const row = selectedRef.current;
+    const list = row?.closest('ul');
+    if (!list) return;
+    const above = row.offsetTop < list.scrollTop;
+    const below = row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight;
+    if (above || below) list.scrollTo({ top: row.offsetTop - list.clientHeight / 3, behavior: 'smooth' });
+  }, [selectedId]);
+
+  if (events.length === 0) {
+    return <p className="p-4 text-sm text-text-secondary">No events match. Pick a longer time range or more categories.</p>;
+  }
   return (
-    <Card className="flex flex-col h-full overflow-hidden">
-      <CardHeader>
-        <CardTitle icon={Clock}>Recent events</CardTitle>
-        <Badge tone="accent">{events.length}</Badge>
-      </CardHeader>
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        {events.length === 0 ? (
-          <div className="p-6 text-center text-sm text-text-muted">
-            No events match your filters.
-          </div>
-        ) : (
-          <ul className="divide-y divide-border">
-            {events.map((e) => (
-              <li key={e.id}>
-                <button
-                  onClick={() => onSelect(e)}
-                  className={cn(
-                    'w-full text-left px-4 py-3 flex gap-3 items-start transition-colors cursor-pointer focus-ring',
-                    e.id === selectedId
-                      ? 'bg-accent/5'
-                      : 'hover:bg-bg-subtle',
-                  )}
-                >
-                  <span
-                    className="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{
-                      background: CATEGORY_COLOR[e.category],
-                    }}
-                    aria-hidden
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-xs text-text-muted">
-                        {CATEGORY_LABEL[e.category] || e.category}
-                      </span>
-                      <span className="text-xs text-text-muted">·</span>
-                      <span className="text-xs text-text-muted">{timeAgo(e.occurred_at)}</span>
-                    </div>
-                    <h4 className="text-sm font-medium text-text-primary truncate">{e.title}</h4>
-                    <div className="flex items-center gap-1 mt-1 text-xs text-text-muted">
-                      <MapPin className="w-3 h-3 shrink-0" />
-                      <span className="truncate">{e.location_name}</span>
-                    </div>
-                  </div>
-                  <SeverityPill value={e.severity} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Card>
+    <ul className="relative h-full overflow-y-auto divide-y">
+      {events.map((e) => (
+        <li key={e.id} ref={e.id === selectedId ? selectedRef : undefined}>
+          <button
+            onClick={() => onSelect(e)}
+            aria-pressed={e.id === selectedId}
+            className={cn('w-full text-left px-4 py-2.5 border-l-4 focus:outline-none focus-visible:bg-accent-soft', e.id === selectedId ? 'bg-accent-soft' : 'hover:bg-bg-subtle')}
+            style={{ borderLeftColor: CATEGORY_COLOR[e.category] }}
+          >
+            <span className="block text-[15px] font-medium leading-snug line-clamp-2">{e.title}</span>
+            <span className="block mt-0.5 text-sm text-text-muted truncate">{CATEGORY_LABEL[e.category]}, {when(e.occurred_at)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function SeverityPill({ value = 0 }) {
-  const tone = value >= 8 ? 'red' : value >= 6 ? 'amber' : value >= 4 ? 'accent' : 'neutral';
-  return <Badge tone={tone}>sev {value}</Badge>;
-}
-
-function timeAgo(iso) {
-  const t = new Date(iso).getTime();
-  const s = Math.max(1, Math.floor((Date.now() - t) / 1000));
-  if (s < 60) return `${s}s ago`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 48) return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  return `${d}d ago`;
+function when(iso) {
+  const minutes = Math.round((Date.now() - new Date(iso)) / 60000);
+  const text = (n, unit) => new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-n, unit);
+  if (Math.abs(minutes) < 60) return text(minutes, 'minute');
+  if (Math.abs(minutes) < 48 * 60) return text(Math.round(minutes / 60), 'hour');
+  return text(Math.round(minutes / 1440), 'day');
 }
