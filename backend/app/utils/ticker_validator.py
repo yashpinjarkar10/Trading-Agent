@@ -48,7 +48,7 @@ def _get_llm():
     global _llm
     if _llm is None and settings.GEMINI_API_KEY:
         _llm = ChatGoogleGenerativeAI(
-            model="gemini-1.5-flash",
+            model=settings.GEMINI_MODEL,
             api_key=settings.GEMINI_API_KEY,
             temperature=0,
         )
@@ -71,7 +71,7 @@ def _resolve_with_llm(input_ticker: str) -> str:
     )
     try:
         response = llm.invoke(prompt)
-        ticker = response.content.strip().upper().split()[0].rstrip(".")
+        ticker = response.text.strip().upper().split()[0].rstrip(".")
         # Bug #10: accept international patterns instead of isalpha()
         if _looks_like_ticker(ticker):
             return ticker

@@ -131,14 +131,16 @@ export const chatAPI = {
   },
 };
 
+export const quoteAPI = {
+  get: async (ticker) => {
+    const response = await api.get(`/api/quote/${encodeURIComponent(ticker)}`);
+    return response.data;
+  },
+};
+
 export const healthAPI = {
   check: async () => {
     const response = await api.get('/api/health');
-    return response.data;
-  },
-
-  getTickers: async () => {
-    const response = await api.get('/api/tickers');
     return response.data;
   },
 };

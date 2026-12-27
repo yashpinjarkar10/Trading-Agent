@@ -16,10 +16,11 @@ beautifulsoup4
 feedparser
 
 # AI and Machine Learning
-langgraph
-langgraph-checkpoint-sqlite<3
-langchain-core
-langchain-google-genai
+langgraph>=1
+langgraph-checkpoint-sqlite>=3
+aiosqlite<0.22
+langchain-core>=1
+langchain-google-genai>=4
 
 # Sentiment analysis (Bug #3 — finance-tuned VADER overlay)
 vaderSentiment

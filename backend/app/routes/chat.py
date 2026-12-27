@@ -2,12 +2,11 @@ import asyncio
 import json
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import HumanMessage
 
 from app.models.schemas import ChatRequest
-from app.tradingagents.chat_graph import graph
 from app.utils.progress import get_progress, clear_progress
 
 logger = logging.getLogger(__name__)
@@ -16,7 +15,7 @@ router = APIRouter(prefix="/api", tags=["chat"])
 
 
 @router.post("/chat")
-async def chat_stream(request: ChatRequest):
+async def chat_stream(request: ChatRequest, http_request: Request):
     """
     Input:
     {
@@ -33,6 +32,7 @@ async def chat_stream(request: ChatRequest):
       • {"type": "done",     "response": "…"}  — full accumulated response at the end
       • {"type": "error",    "message": "…"}   — if something goes wrong
     """
+    graph = http_request.app.state.chat_graph
     thread_id = request.thread_id
     config = {"configurable": {"thread_id": thread_id}}
     input_data = {"messages": [HumanMessage(content=request.message)]}
@@ -96,8 +96,11 @@ async def chat_stream(request: ChatRequest):
                     # Real LLM token streaming
                     if kind == "on_chat_model_stream":
                         chunk = event.get("data", {}).get("chunk")
-                        if chunk and hasattr(chunk, "content") and chunk.content:
-                            token = chunk.content
+                        # Analysts run inside tools and stream here too; only
+                        # the assistant's own words belong in the reply.
+                        node = event.get("metadata", {}).get("langgraph_node")
+                        token = chunk.text if chunk and node == "tool_calling_llm" else ""
+                        if token:
                             full_response += token
                             yield _sse({"type": "token", "content": token})
 

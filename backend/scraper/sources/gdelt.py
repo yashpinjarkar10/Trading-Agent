@@ -41,7 +41,7 @@ from ..common.models import NormalizedEvent
 
 logger = logging.getLogger(__name__)
 
-GDELT_LASTUPDATE_URL = "http://data.gdeltproject.org/gdeltv2/lastupdate.txt"
+GDELT_LASTUPDATE_URL = "https://data.gdeltproject.org/gdeltv2/lastupdate.txt"
 SOURCE_NAME = "gdelt"
 DOWNLOAD_TIMEOUT_S = 120
 
@@ -110,7 +110,7 @@ def _resolve_latest_export_url() -> str:
         raise RuntimeError(
             f"Unexpected lastupdate.txt format (first line): {first[:200]!r}"
         )
-    return parts[2]
+    return parts[2].replace("http://", "https://", 1)  # the feed still lists http links
 
 
 def _download_unzip_csv(url: str) -> str:

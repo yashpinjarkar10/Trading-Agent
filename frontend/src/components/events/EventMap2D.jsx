@@ -24,17 +24,9 @@ export default function EventMap2D({ events, selectedId, onSelect }) {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full overflow-hidden rounded-2xl"
+      className="relative w-full h-full overflow-hidden rounded-lg"
       onMouseLeave={() => setHover(null)}
     >
-      {/* Subtle backdrop glow to match the globe view aesthetic */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 70% 55% at 50% 50%, rgba(34,211,238,0.06), transparent 60%), radial-gradient(ellipse 80% 60% at 50% 100%, rgba(139,92,246,0.05), transparent 60%)',
-        }}
-      />
 
       <ComposableMap
         projection="geoEqualEarth"
@@ -48,12 +40,12 @@ export default function EventMap2D({ events, selectedId, onSelect }) {
                 <Geography
                   key={geo.rsmKey}
                   geography={geo}
-                  fill="#0d0f1a"
-                  stroke="rgba(255,255,255,0.07)"
+                  fill="#5b2a4d"
+                  stroke="#3b1230"
                   strokeWidth={0.4}
                   style={{
                     default: { outline: 'none' },
-                    hover:   { fill: '#141826', outline: 'none', transition: 'fill 150ms' },
+                    hover:   { fill: '#6d365d', outline: 'none', transition: 'fill 150ms' },
                     pressed: { outline: 'none' },
                   }}
                 />
@@ -76,16 +68,16 @@ export default function EventMap2D({ events, selectedId, onSelect }) {
       {/* Hover tooltip */}
       {hover?.event && (
         <div
-          className="pointer-events-none fixed z-50 rounded-lg border border-border bg-bg-elevated/95 backdrop-blur-md px-3 py-2 shadow-lg max-w-xs"
+          className="pointer-events-none fixed z-50 rounded-lg border border-border bg-bg-elevated/95  px-3 py-2 shadow-lg max-w-xs"
           style={{ left: hover.x + 14, top: hover.y + 14 }}
         >
           <div className="text-xs font-semibold text-text-primary mb-0.5 line-clamp-2">
             {hover.event.title}
           </div>
-          <div className="text-[10px] text-text-muted font-mono uppercase tracking-wide">
-            {CATEGORY_LABEL[hover.event.category]} · sev {hover.event.severity} · impact {hover.event.market_impact}
+          <div className="text-xs text-text-muted">
+            {CATEGORY_LABEL[hover.event.category]}, severity {hover.event.severity ?? 'unrated'}
           </div>
-          <div className="text-[11px] text-text-secondary mt-0.5">
+          <div className="text-xs text-text-secondary mt-0.5">
             {hover.event.location_name}
           </div>
         </div>

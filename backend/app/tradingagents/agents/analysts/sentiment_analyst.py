@@ -90,7 +90,7 @@ def create_sentiment_analyst(llm):
 
         return {
             "messages": [result],
-            "sentiment_report": result.content,
+            "sentiment_report": result.text,
         }
 
     return sentiment_analyst_node

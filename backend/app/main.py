@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -7,7 +8,9 @@ import uvicorn
 
 from app.config.settings import settings
 from app.events.routes import router as events_router
-from app.routes import analysis, chat, health
+from app.events.store import keep_fresh
+from app.routes import analysis, chat, health, quote
+from app.tradingagents.chat_graph import open_chat_graph
 
 logging.basicConfig(
     level=settings.LOG_LEVEL.upper(),
@@ -20,7 +23,13 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Application lifespan manager for startup and shutdown events."""
     logger.info("Starting %s v%s...", settings.APP_TITLE, settings.APP_VERSION)
-    yield
+    async with open_chat_graph() as chat_graph:
+        app.state.chat_graph = chat_graph
+        events_task = asyncio.create_task(keep_fresh())
+        try:
+            yield
+        finally:
+            events_task.cancel()
     logger.info("Shutting down %s...", settings.APP_TITLE)
 
 
@@ -53,6 +62,7 @@ def create_app() -> FastAPI:
     application.include_router(health.router)
     application.include_router(chat.router)
     application.include_router(analysis.router)
+    application.include_router(quote.router)
     application.include_router(events_router)
 
     @application.get("/")

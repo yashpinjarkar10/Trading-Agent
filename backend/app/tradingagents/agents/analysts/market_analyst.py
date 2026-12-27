@@ -81,7 +81,7 @@ Volume-Based Indicators:
         report = ""
 
         if len(result.tool_calls) == 0:
-            report = result.content
+            report = result.text
 
         return {
             "messages": [result],

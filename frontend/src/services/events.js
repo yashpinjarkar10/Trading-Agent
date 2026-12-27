@@ -43,11 +43,6 @@ export const eventsAPI = {
     const response = await api.get('/api/events/stats');
     return response.data;
   },
-
-  async ping() {
-    const response = await api.get('/api/events/_ping');
-    return response.data;
-  },
 };
 
 // Custom event dispatched when a ticker chip is clicked in the detail panel.

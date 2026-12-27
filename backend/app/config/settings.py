@@ -5,6 +5,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
+    # One model for every agent. Flash-Lite works on a free key and supports tools.
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     NEWS_API_KEY: str = ""
     LANGSMITH_API_KEY: str = ""
     LANGSMITH_TRACING: bool = False
@@ -36,12 +38,8 @@ class Settings(BaseSettings):
     # LangGraph persistent checkpoint store (SQLite — zero infra, survives restarts)
     LANGGRAPH_DB_PATH: str = "data/langgraph_checkpoints.sqlite"
 
-    # ── Event Map (read-only Supabase client) ─────────────────────────────
-    # Writes happen via /scrapers on GitHub Actions, not from the backend.
-    EVENTS_ENABLED: bool = False
-    SUPABASE_URL: str = ""
-    SUPABASE_SERVICE_ROLE_KEY: str = ""
-    SUPABASE_ANON_KEY: str = ""
+    # World events: SQLite file, created on first start
+    EVENTS_DB_PATH: str = "data/events.sqlite"
 
     DEBUG: bool = False
     LOG_LEVEL: str = "info"

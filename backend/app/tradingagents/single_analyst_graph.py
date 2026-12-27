@@ -1,12 +1,13 @@
 import os
 from typing import Optional
 from datetime import datetime
+from langchain_core.messages import HumanMessage
 from langgraph.graph import StateGraph, START, END
 from langgraph.prebuilt import ToolNode
 
 from app.tradingagents.agents.utils.agent_states import AgentState
 from langchain_google_genai import ChatGoogleGenerativeAI
-from app.config.settings import Settings
+from app.config.settings import settings
 from app.tradingagents.default_config import DEFAULT_CONFIG
 
 from app.tradingagents.agents.analysts.market_analyst import create_market_analyst
@@ -32,8 +33,8 @@ def run_single_analyst(ticker: str, analyst_type: str, config: Optional[dict] = 
     
     # Initialize LLM directly
     llm = ChatGoogleGenerativeAI(
-        model=config.get("quick_think_llm", "gemini-1.5-flash"),
-        api_key=Settings.GEMINI_API_KEY
+        model=settings.GEMINI_MODEL,
+        api_key=settings.GEMINI_API_KEY
     )
     
     # Configure tools and analyst node
@@ -82,7 +83,7 @@ def run_single_analyst(ticker: str, analyst_type: str, config: Optional[dict] = 
     
     today = datetime.now().strftime("%Y-%m-%d")
     initial_state = {
-        "messages": [],
+        "messages": [HumanMessage(content=ticker)],
         "company_of_interest": ticker,
         "trade_date": today,
         "asset_type": "stock",

@@ -2,21 +2,15 @@ import { forwardRef } from 'react';
 import { cn } from '../../utils/cn';
 
 const variants = {
-  primary:
-    'bg-gradient-to-r from-accent-cyan to-accent-violet text-bg font-semibold hover:opacity-90 shadow-glow',
-  secondary:
-    'bg-bg-subtle border border-border hover:border-border-strong text-text-primary',
-  ghost:
-    'text-text-secondary hover:text-text-primary hover:bg-white/5',
-  danger:
-    'bg-accent-red/10 text-accent-red border border-accent-red/30 hover:bg-accent-red/20',
+  primary: 'bg-accent text-white font-semibold hover:bg-bg-deep',
+  secondary: 'border border-border-strong text-text-primary hover:bg-bg-subtle',
+  ghost: 'text-text-secondary hover:text-text-primary hover:bg-bg-subtle',
 };
 
 const sizes = {
-  sm: 'h-8 px-3 text-xs gap-1.5',
+  sm: 'h-8 px-2.5 text-sm gap-1.5',
   md: 'h-10 px-4 text-sm gap-2',
-  lg: 'h-12 px-6 text-base gap-2',
-  icon: 'h-9 w-9 p-0 justify-center',
+  icon: 'h-9 w-9',
 };
 
 const Button = forwardRef(function Button(
@@ -27,7 +21,7 @@ const Button = forwardRef(function Button(
     <button
       ref={ref}
       className={cn(
-        'inline-flex items-center justify-center rounded-lg transition-all duration-150 focus-ring disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
+        'inline-flex items-center justify-center rounded transition-colors focus-ring disabled:opacity-45 disabled:pointer-events-none whitespace-nowrap',
         variants[variant],
         sizes[size],
         className,

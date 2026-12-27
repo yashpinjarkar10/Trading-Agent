@@ -71,7 +71,7 @@ export default function FilterSidebar({ filters, onChange }) {
                   className={cn(
                     'h-8 rounded-md text-xs font-medium border transition-colors cursor-pointer focus-ring',
                     active
-                      ? 'border-accent-cyan/50 bg-accent-cyan/10 text-accent-cyan'
+                      ? 'border-accent/50 bg-accent/10 text-accent'
                       : 'border-border bg-bg-subtle text-text-secondary hover:text-text-primary hover:border-border-strong',
                   )}
                 >
@@ -109,7 +109,7 @@ export default function FilterSidebar({ filters, onChange }) {
                 />
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ background: c.color, boxShadow: `0 0 8px ${c.color}80` }}
+                  style={{ background: c.color }}
                   aria-hidden
                 />
               </div>
@@ -122,15 +122,15 @@ export default function FilterSidebar({ filters, onChange }) {
 }
 
 function Label({ children }) {
-  return <div className="text-xs uppercase tracking-wide text-text-muted mb-2">{children}</div>;
+  return <div className="text-xs text-text-muted mb-2">{children}</div>;
 }
 
 function SliderRow({ label, value, onChange }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-xs uppercase tracking-wide text-text-muted">{label}</span>
-        <span className="text-xs font-mono text-text-primary">{value}+</span>
+        <span className="text-xs text-text-muted">{label}</span>
+        <span className="text-xs text-text-primary">{value}+</span>
       </div>
       <input
         type="range"
@@ -139,7 +139,7 @@ function SliderRow({ label, value, onChange }) {
         step="1"
         value={value}
         onChange={(e) => onChange(parseInt(e.target.value, 10))}
-        className="w-full accent-accent-cyan cursor-pointer"
+        className="w-full accent-accent cursor-pointer"
       />
     </div>
   );

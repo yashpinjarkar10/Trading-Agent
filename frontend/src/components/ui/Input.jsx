@@ -14,7 +14,7 @@ export const Input = forwardRef(function Input(
         ref={ref}
         className={cn(
           'w-full h-10 rounded-lg bg-bg-subtle border border-border text-sm text-text-primary placeholder:text-text-muted',
-          'px-3.5 focus-ring focus:border-accent-cyan/50 transition-colors',
+          'px-3.5 focus-ring focus:border-accent/50 transition-colors',
           Icon && 'pl-9',
           className,
         )}
@@ -33,7 +33,7 @@ export const Select = forwardRef(function Select(
       ref={ref}
       className={cn(
         'w-full h-10 rounded-lg bg-bg-subtle border border-border text-sm text-text-primary',
-        'px-3.5 focus-ring focus:border-accent-cyan/50 transition-colors appearance-none cursor-pointer',
+        'px-3.5 focus-ring focus:border-accent/50 transition-colors appearance-none cursor-pointer',
         className,
       )}
       {...props}
@@ -55,7 +55,7 @@ export const Checkbox = forwardRef(function Checkbox(
           type="checkbox"
           className={cn(
             'peer w-4 h-4 rounded border border-border bg-bg-subtle appearance-none',
-            'checked:bg-accent-cyan checked:border-accent-cyan transition-colors cursor-pointer focus-ring',
+            'checked:bg-accent checked:border-accent transition-colors cursor-pointer focus-ring',
             className,
           )}
           {...props}

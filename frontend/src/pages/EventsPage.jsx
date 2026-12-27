@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Globe as GlobeIcon, Map as MapIcon, Loader2 } from 'lucide-react';
 import { eventsAPI } from '../services/events';
 import EventGlobe from '../components/events/EventGlobe';
@@ -55,9 +55,12 @@ export default function EventsPage() {
     };
   }, [filters]);
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, error, isLoading, isFetching } = useQuery({
     queryKey: ['events', apiFilters],
     queryFn: () => eventsAPI.list(apiFilters),
+    placeholderData: keepPreviousData,
+    // Slower sources arrive a few seconds after the first ones.
+    refetchInterval: (query) => (query.state.data?.loading ? 4000 : 5 * 60_000),
   });
 
   const events = data?.items ?? [];
@@ -66,6 +69,17 @@ export default function EventsPage() {
   useEffect(() => {
     if (selectedId && !events.find((e) => e.id === selectedId)) setSelectedId(null);
   }, [events, selectedId]);
+
+  if (error) {
+        return (
+      <div className="px-4 lg:px-8 py-8 max-w-xl">
+        <h1 className="text-2xl font-bold">World events</h1>
+        <p className="mt-2 text-text-secondary leading-relaxed">
+          The events couldn’t be loaded. Check that the backend is running, then reload.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full p-4 lg:p-5 grid gap-4 grid-cols-1 lg:grid-cols-[320px_1fr] min-h-0">
@@ -86,12 +100,9 @@ export default function EventsPage() {
         {/* Header strip */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-accent-cyan/10 border border-accent-cyan/30 flex items-center justify-center">
-              <GlobeIcon className="w-4 h-4 text-accent-cyan" />
-            </div>
             <div>
-              <h1 className="text-lg font-semibold text-text-primary leading-tight">World Pulse</h1>
-              <p className="text-xs text-text-muted">Live map of market-moving global events</p>
+              <h1 className="text-2xl font-bold leading-tight">World events</h1>
+              <p className="text-text-secondary">News around the world that can move prices</p>
             </div>
           </div>
 
@@ -102,13 +113,13 @@ export default function EventsPage() {
                 <Loader2 className="w-3 h-3 animate-spin" /> refreshing
               </Badge>
             )}
-            <Badge tone="cyan" dot>{events.length} events</Badge>
-            <Badge tone="amber">dummy data</Badge>
+            <Badge tone="accent" dot>{events.length} events</Badge>
+            
           </div>
         </div>
 
         {/* Visualization */}
-        <div className="relative flex-1 min-h-[420px] rounded-2xl border border-border bg-bg-elevated/30 overflow-hidden">
+        <div className="relative flex-1 min-h-[420px] rounded-lg border border-border bg-bg-deep text-white overflow-hidden">
           {isLoading ? (
             <VizSkeleton mode={viewMode} />
           ) : events.length === 0 ? (
@@ -154,7 +165,7 @@ function ToggleBtn({ active, onClick, icon: Icon, label }) {
       className={cn(
         'inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium transition-colors cursor-pointer focus-ring',
         active
-          ? 'bg-accent-cyan/15 text-accent-cyan'
+          ? 'bg-accent/15 text-accent'
           : 'text-text-secondary hover:text-text-primary',
       )}
     >
@@ -164,25 +175,16 @@ function ToggleBtn({ active, onClick, icon: Icon, label }) {
   );
 }
 
-function VizSkeleton({ mode }) {
-  return (
-    <div className="absolute inset-0 flex items-center justify-center">
-      {mode === '3d' ? (
-        <div className="relative w-[380px] h-[380px] rounded-full bg-gradient-to-br from-accent-cyan/10 via-bg-elevated to-accent-violet/10 animate-pulse-soft" />
-      ) : (
-        <div className="w-[80%] h-[60%] rounded-2xl bg-gradient-to-br from-accent-cyan/5 via-bg-elevated to-accent-violet/5 animate-pulse-soft" />
-      )}
-      <div className="absolute bottom-6 text-xs text-text-muted font-mono">loading map…</div>
-    </div>
-  );
+function VizSkeleton() {
+  return <div className="absolute inset-0 grid place-items-center text-sm text-white/80">Loading the map</div>;
 }
 
 function EmptyState() {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-8">
-      <GlobeIcon className="w-10 h-10 text-text-muted mb-3" />
-      <h3 className="text-base font-semibold text-text-primary mb-1">No events match your filters</h3>
-      <p className="text-sm text-text-muted max-w-sm">
+      <GlobeIcon className="w-10 h-10 text-white/75 mb-3" />
+      <h3 className="text-base font-semibold text-white mb-1">No events match your filters</h3>
+      <p className="text-sm text-white/75 max-w-sm">
         Try widening the time range, lowering severity / impact thresholds, or enabling more categories.
       </p>
     </div>

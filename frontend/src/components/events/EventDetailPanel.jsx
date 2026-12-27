@@ -30,7 +30,7 @@ export default function EventDetailPanel({ event, onClose }) {
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="w-2.5 h-2.5 rounded-full shrink-0"
-            style={{ background: color, boxShadow: `0 0 8px ${color}aa` }}
+            style={{ background: color }}
             aria-hidden
           />
           <CardTitle className="truncate">{event.title}</CardTitle>
@@ -43,14 +43,14 @@ export default function EventDetailPanel({ event, onClose }) {
       <CardBody className="space-y-4">
         {/* Meta row */}
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="cyan">{CATEGORY_LABEL[event.category] || event.category}</Badge>
+          <Badge tone="accent">{CATEGORY_LABEL[event.category] || event.category}</Badge>
           {event.subcategory && <Badge>{event.subcategory}</Badge>}
           <Badge tone={event.severity >= 7 ? 'red' : event.severity >= 5 ? 'amber' : 'neutral'}>
-            <ShieldAlert className="w-3 h-3" /> sev {event.severity ?? '?'}
+            <ShieldAlert className="w-3 h-3" /> severity {event.severity ?? '?'}
           </Badge>
-          <Badge tone={event.market_impact >= 7 ? 'violet' : 'neutral'}>
-            <TrendingUp className="w-3 h-3" /> impact {event.market_impact ?? '?'}
-          </Badge>
+          {event.market_impact != null && <Badge tone={event.market_impact >= 7 ? 'accent' : 'neutral'}>
+            <TrendingUp className="w-3 h-3" /> market impact {event.market_impact}
+          </Badge>}
         </div>
 
         {/* Description */}
@@ -85,7 +85,7 @@ export default function EventDetailPanel({ event, onClose }) {
                 <button
                   key={t}
                   onClick={() => emitOpenTicker(t)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-accent-cyan/30 bg-accent-cyan/5 text-accent-cyan text-xs font-mono hover:bg-accent-cyan/10 hover:border-accent-cyan/50 transition-colors cursor-pointer focus-ring"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-accent/30 bg-accent/5 text-accent text-xs hover:bg-accent/10 hover:border-accent/50 transition-colors cursor-pointer focus-ring"
                   title={`Open ${t} in chart`}
                 >
                   {t}
@@ -93,7 +93,7 @@ export default function EventDetailPanel({ event, onClose }) {
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-[11px] text-text-muted">
+            <p className="mt-2 text-xs text-text-muted">
               Click a ticker to load it on the Dashboard chart.
             </p>
           </Section>
@@ -102,14 +102,14 @@ export default function EventDetailPanel({ event, onClose }) {
         {/* Source */}
         <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
           <span className="text-text-muted">
-            Source: <span className="font-mono uppercase">{event.source}</span>
+            Source: <span className="">{event.source}</span>
           </span>
           {event.source_url && (
             <a
               href={event.source_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-accent-cyan hover:text-accent-violet transition-colors"
+              className="inline-flex items-center gap-1 text-accent hover:text-accent transition-colors"
             >
               Open source <ExternalLink className="w-3 h-3" />
             </a>
@@ -132,7 +132,7 @@ function Row({ icon: Icon, label }) {
 function Section({ title, children }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider text-text-muted mb-1.5 font-mono">
+      <div className="text-xs text-text-muted mb-1.5">
         {title}
       </div>
       {children}

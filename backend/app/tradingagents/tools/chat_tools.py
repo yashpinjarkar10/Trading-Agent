@@ -64,8 +64,6 @@ def run_comprehensive_analysis(ticker: str, config: RunnableConfig) -> str:
 
         config_dict = DEFAULT_CONFIG.copy()
         config_dict["llm_provider"] = "google"
-        config_dict["quick_think_llm"] = "gemini-3.7-flash"
-        config_dict["deep_think_llm"] = "gemini-3.7-flash"
 
         trading_graph = TradingAgentsGraph(
             config=config_dict, 

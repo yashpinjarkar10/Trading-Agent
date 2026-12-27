@@ -1,108 +1,57 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  html {
-    color-scheme: dark;
-  }
-  body {
-    @apply bg-bg text-text-primary font-sans antialiased;
-    background-image:
-      radial-gradient(ellipse 80% 60% at 50% -20%, rgba(34, 211, 238, 0.12), transparent 60%),
-      radial-gradient(ellipse 60% 50% at 90% 100%, rgba(139, 92, 246, 0.10), transparent 60%),
-      linear-gradient(180deg, #070810 0%, #05060c 100%);
-    background-attachment: fixed;
-    min-height: 100vh;
-  }
-  * {
-    @apply border-border;
-  }
-  ::selection {
-    background: rgba(34, 211, 238, 0.3);
-    color: #fff;
-  }
-  /* Scrollbar */
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,0.06);
-    border-radius: 6px;
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-  ::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,0.12); background-clip: content-box; }
+  html { color-scheme: light; }
+  body { @apply bg-bg text-text-primary font-sans antialiased; }
+  * { @apply border-border; }
+  ::selection { background: #f3b63f; color: #20131c; }
 }
 
 @layer components {
-  .glass {
-    @apply bg-bg-card backdrop-blur-xl border border-border rounded-2xl shadow-card;
-  }
-  .glass-hover {
-    @apply transition-colors hover:border-border-strong;
-  }
-  .grid-bg {
-    background-image:
-      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse at center, black 40%, transparent 80%);
+  .focus-ring {
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2;
   }
   .chip {
-    @apply inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium border border-border bg-bg-subtle text-text-secondary;
-  }
-  .focus-ring {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg;
-  }
-  .gradient-text {
-    background: linear-gradient(135deg, #22d3ee 0%, #8b5cf6 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    @apply inline-flex items-center px-2 py-0.5 rounded text-xs bg-bg-subtle text-text-secondary;
   }
 }
 
-/* Chat / analysis formatted-output styling */
-.formatted-chat-content h2,
-.formatted-analysis h2 {
-  @apply text-base font-semibold text-text-primary mt-4 mb-2;
+/* Written reports and chat answers (Markdown) */
+.prose-report > :first-child { margin-top: 0; }
+.prose-report > :last-child { margin-bottom: 0; }
+.prose-report p, .prose-report ul, .prose-report ol { margin: 0.75em 0; }
+.prose-report h1, .prose-report h2, .prose-report h3, .prose-report h4 {
+  @apply font-sans font-bold text-text-primary;
+  line-height: 1.25;
+  margin: 1.6em 0 0.5em;
 }
-.formatted-chat-content h3,
-.formatted-analysis h3 {
-  @apply text-sm font-semibold text-text-secondary mt-3 mb-1.5 uppercase tracking-wide;
+.prose-report h1 { font-size: 1.4em; }
+.prose-report h2 { font-size: 1.22em; }
+.prose-report h3, .prose-report h4 { font-size: 1.05em; }
+.prose-report strong { @apply font-semibold text-text-primary; }
+.prose-report ul { list-style: disc; padding-left: 1.3em; }
+.prose-report ol { list-style: decimal; padding-left: 1.5em; }
+.prose-report li { margin: 0.35em 0; }
+.prose-report li::marker { color: #7a2360; }
+.prose-report a { @apply text-accent underline underline-offset-2; }
+.prose-report blockquote { @apply border-l-4 border-accent-gold pl-3; margin: 1em 0; }
+.prose-report hr { @apply border-t my-6; }
+.prose-report code { @apply bg-bg-subtle rounded px-1; font-size: 0.9em; }
+.prose-report pre { @apply bg-bg-subtle rounded p-3 overflow-x-auto; }
+.prose-report table {
+  @apply font-sans;
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.82em;
+  line-height: 1.45;
+  margin: 1.2em 0;
 }
-.formatted-chat-content strong,
-.formatted-analysis strong { @apply text-text-primary font-semibold; }
-.formatted-chat-content em,
-.formatted-analysis em { @apply text-text-secondary italic; }
-.chat-section-header { @apply text-base font-semibold text-text-primary mt-4 mb-2; }
-.chat-subsection-header { @apply text-sm font-semibold text-text-secondary mt-3 mb-1.5 uppercase tracking-wide; }
-.chat-metric-row,
-.metric-row {
-  @apply flex justify-between gap-3 py-1.5 border-b border-border/60 text-sm;
+.prose-report th { @apply text-left font-semibold bg-bg-subtle; }
+.prose-report th, .prose-report td { @apply border-b align-top; padding: 0.55em 0.9em 0.55em 0.6em; min-width: 6.5em; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
-.chat-metric-label,
-.metric-label { @apply text-text-secondary; }
-.chat-metric-value,
-.metric-value { @apply text-text-primary font-mono text-right; }
-.chat-bullet-point,
-.bullet-point { @apply text-sm text-text-secondary leading-relaxed pl-1 py-0.5; }
-.chat-numbered-point,
-.numbered-point { @apply text-sm text-text-secondary leading-relaxed py-0.5; }
-.success-point { @apply text-sm text-accent-green leading-relaxed py-0.5; }
-.currency { @apply font-mono text-accent-cyan; }
-.percentage { @apply font-mono text-accent-violet; }
-.score-display { @apply font-mono text-accent-amber font-semibold; }
-.na-value { @apply text-text-muted italic; }
-.section-divider { @apply my-4 border-t border-border; }
-.subsection-divider { @apply my-2 border-t border-border/40; }
-.analysis-title { @apply text-lg font-bold gradient-text mb-2; }
-.section-header { @apply text-base font-semibold text-text-primary mt-5 mb-2; }
-.timestamp { @apply text-text-muted text-xs font-mono; }
-.generated-info { @apply text-xs text-text-muted mb-3; }
-.analysis-meta { @apply flex flex-wrap gap-4 pb-3 mb-3 border-b border-border; }
-.meta-item { @apply flex items-center gap-2 text-xs; }
-.meta-label { @apply text-text-muted uppercase tracking-wide; }
-.meta-value { @apply text-text-secondary font-mono; }

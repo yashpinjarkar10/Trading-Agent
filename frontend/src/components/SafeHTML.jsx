@@ -15,7 +15,7 @@ import DOMPurify from 'dompurify';
 // Strict allow-list. We intentionally keep it small — chat / analysis output
 // only needs basic formatting tags and links.
 const ALLOWED_TAGS = [
-  'a', 'b', 'br', 'code', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'a', 'b', 'blockquote', 'br', 'del', 'code', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'hr', 'i', 'li', 'ol', 'p', 'pre', 'span', 'strong', 'table',
   'tbody', 'td', 'th', 'thead', 'tr', 'ul', 'div',
 ];

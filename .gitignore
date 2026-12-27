@@ -228,3 +228,5 @@ frontend/.env
 .windsurf
 
 /docs
+# World events database (rebuilt by the server)
+backend/data/events.sqlite*

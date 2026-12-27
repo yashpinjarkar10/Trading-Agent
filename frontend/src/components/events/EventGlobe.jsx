@@ -78,30 +78,22 @@ export default function EventGlobe({ events, onSelect, selectedId }) {
           maxR: 3.5 + (e.market_impact ?? 5) * 0.45,
           propagationSpeed: 2.2,
           repeatPeriod: 1800,
-          color: CATEGORY_COLOR[e.category] || '#22d3ee',
+          color: CATEGORY_COLOR[e.category] || '#f3b63f',
         })),
     [events],
   );
 
   return (
-    <div ref={containerRef} className="relative w-full h-full overflow-hidden rounded-2xl">
-      {/* Background glow behind the globe */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(circle at 50% 55%, rgba(34,211,238,0.10), transparent 55%), radial-gradient(circle at 50% 90%, rgba(139,92,246,0.08), transparent 60%)',
-        }}
-      />
+    <div ref={containerRef} className="relative w-full h-full overflow-hidden rounded-lg">
       <Globe
         ref={globeRef}
         width={size.w}
         height={size.h}
         backgroundColor="rgba(0,0,0,0)"
-        globeImageUrl="//unpkg.com/three-globe/example/img/earth-dark.jpg"
+        globeImageUrl="//unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
         bumpImageUrl="//unpkg.com/three-globe/example/img/earth-topology.png"
         showAtmosphere
-        atmosphereColor="#22d3ee"
+        atmosphereColor="#f3b63f"
         atmosphereAltitude={0.18}
 
         pointsData={points}
@@ -113,9 +105,9 @@ export default function EventGlobe({ events, onSelect, selectedId }) {
         pointsMerge={false}
         pointResolution={6}
         pointLabel={(p) =>
-          `<div style="font-family:Inter,sans-serif;background:rgba(13,15,26,0.95);border:1px solid rgba(255,255,255,0.12);padding:8px 10px;border-radius:8px;color:#f5f7fb;font-size:12px;max-width:260px;">
+          `<div style="background:#fff;padding:8px 10px;border-radius:8px;color:#20131c;font-size:12px;max-width:260px;">
             <div style="font-weight:600;margin-bottom:2px;">${escapeHtml(p.title)}</div>
-            <div style="color:#a3a8bd;font-size:11px;">${escapeHtml(p.location_name || '')} · sev ${p.severity ?? '?'} · impact ${p.market_impact ?? '?'}</div>
+            <div style="color:#54434e;font-size:11px;">${escapeHtml(p.location_name || '')}, severity ${p.severity ?? 'unrated'}</div>
           </div>`
         }
         onPointClick={(p) => onSelect?.(p)}

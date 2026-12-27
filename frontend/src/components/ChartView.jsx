@@ -1,7 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { Card, CardBody, CardHeader, CardTitle } from './ui/Card';
-import { CandlestickChart } from 'lucide-react';
-import Badge from './ui/Badge';
 
 function loadTradingView() {
   return new Promise((resolve) => {
@@ -20,6 +17,9 @@ function loadTradingView() {
   });
 }
 
+// TradingView names Indian listings differently from Yahoo (RELIANCE.NS, RELIANCE.BO).
+const toTradingView = (s) => s.replace(/^(.+)\.(NS|BO)$/, 'BSE:$1').replace(/^([A-Z0-9]+)-USD$/, '$1USD');
+
 export default function ChartView({ symbol = 'AAPL', height = '100%' }) {
   const containerId = useRef(`tv_chart_${Math.random().toString(36).slice(2)}`).current;
 
@@ -30,41 +30,32 @@ export default function ChartView({ symbol = 'AAPL', height = '100%' }) {
       const el = document.getElementById(containerId);
       if (el) el.innerHTML = '';
       // Bug #7: accept bare ticker; TV auto-resolves exchange.
-      const s = String(symbol || 'AAPL').trim().toUpperCase();
+      const s = toTradingView(String(symbol || 'AAPL').trim().toUpperCase());
       new TV.widget({
         autosize: true,
         symbol: s,
         interval: 'D',
-        timezone: 'Etc/UTC',
-        theme: 'dark',
+        timezone: 'exchange',
+        theme: 'light',
         style: '1',
         locale: 'en',
-        toolbar_bg: '#0d0f1a',
+        toolbar_bg: '#ffffff',
         enable_publishing: false,
-        allow_symbol_change: true,
+        allow_symbol_change: false,
         container_id: containerId,
         studies: ['MASimple@tv-basicstudies', 'RSI@tv-basicstudies'],
-        hide_side_toolbar: false,
+        hide_side_toolbar: true,
         save_image: false,
-        backgroundColor: 'rgba(13, 15, 26, 0)',
-        gridColor: 'rgba(255, 255, 255, 0.04)',
+        backgroundColor: '#ffffff',
+        gridColor: '#f3edf1',
       });
     });
     return () => { cancelled = true; };
   }, [symbol, containerId]);
 
   return (
-    <Card className="flex flex-col h-full overflow-hidden">
-      <CardHeader>
-        <CardTitle icon={CandlestickChart}>Live Chart</CardTitle>
-        <div className="flex items-center gap-2">
-          <Badge tone="cyan" dot>{symbol}</Badge>
-          <Badge tone="neutral">TradingView</Badge>
-        </div>
-      </CardHeader>
-      <div className="flex-1 min-h-0 relative">
-        <div id={containerId} style={{ height, width: '100%' }} className="absolute inset-0" />
-      </div>
-    </Card>
+    <div className="relative h-full overflow-hidden rounded-lg border">
+      <div id={containerId} style={{ height, width: '100%' }} className="absolute inset-0" />
+    </div>
   );
 }

@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 from langgraph.prebuilt import ToolNode
 
 from langchain_google_genai import ChatGoogleGenerativeAI
-from app.config.settings import Settings
+from app.config.settings import settings
 
 from app.tradingagents.agents import *
 from app.tradingagents.default_config import DEFAULT_CONFIG
@@ -95,12 +95,12 @@ class TradingAgentsGraph:
 
         # Initialize LLMs with Gemini directly
         self.deep_thinking_llm = ChatGoogleGenerativeAI(
-            model=self.config.get("deep_think_llm", "gemini-1.5-flash"),
-            api_key=Settings.GEMINI_API_KEY
+            model=settings.GEMINI_MODEL,
+            api_key=settings.GEMINI_API_KEY
         )
         self.quick_thinking_llm = ChatGoogleGenerativeAI(
-            model=self.config.get("quick_think_llm", "gemini-1.5-flash"),
-            api_key=Settings.GEMINI_API_KEY
+            model=settings.GEMINI_MODEL,
+            api_key=settings.GEMINI_API_KEY
         )
         
         self.memory_log = TradingMemoryLog(self.config)
