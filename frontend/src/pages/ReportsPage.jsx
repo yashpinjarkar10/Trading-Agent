@@ -3,6 +3,7 @@ import { analysisAPI } from '../services/api';
 import Markdown from '../components/Markdown';
 import QuoteHeader from '../components/QuoteHeader';
 import Button from '../components/ui/Button';
+import { shortSymbol } from '../utils/symbol';
 import { cn } from '../utils/cn';
 
 const ANALYSTS = [
@@ -13,24 +14,24 @@ const ANALYSTS = [
 ];
 
 /** `reports` lives in App, so finished reports survive switching pages. */
-export default function ReportsPage({ symbol, reports, setReport }) {
+export default function ReportsPage({ symbol, onSelect, reports, setReport }) {
   const [active, setActive] = useState('market');
   const mine = reports[symbol] || {};
   const busy = Object.values(reports).some((group) => Object.values(group).some((r) => ['queued', 'writing'].includes(r.status)));
 
-  const run = async (ids) => {
+  const run = async (ids, fresh = false) => {
     const ticker = symbol;
     ids.forEach((id) => setReport(ticker, id, { status: 'queued' }));
     // One at a time: the free Gemini plan limits requests per minute.
     for (const id of ids) {
       setReport(ticker, id, { status: 'writing' });
       try {
-        const r = await analysisAPI[id](ticker);
+        const r = await analysisAPI[id](ticker, fresh);
         setReport(ticker, id, { status: 'done', text: r.result, at: r.timestamp });
       } catch (err) {
         setReport(ticker, id, {
           status: 'failed',
-          error: err.response ? 'The analyst couldn’t finish. Gemini may be busy or at its free limit; try again in a minute.' : 'The backend isn’t answering.',
+          error: err.response ? err.response.data?.detail || 'The analyst couldn’t finish. Try again in a minute.' : 'The backend isn’t answering.',
         });
       }
     }
@@ -42,14 +43,14 @@ export default function ReportsPage({ symbol, reports, setReport }) {
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([report.text], { type: 'text/markdown' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `${symbol}-${active}.md` });
+    const a = Object.assign(document.createElement('a'), { href: url, download: `${shortSymbol(symbol)}-${active}.md` });
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
     <div className="px-4 lg:px-8 py-6 lg:py-8">
-      <QuoteHeader symbol={symbol} />
+      <QuoteHeader symbol={symbol} onSelect={onSelect} />
 
       <div className="mt-8 grid gap-8 lg:gap-14 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
         <div className="lg:sticky lg:top-6">
@@ -81,7 +82,7 @@ export default function ReportsPage({ symbol, reports, setReport }) {
             {report?.status === 'done' && (
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" onClick={download}>Download</Button>
-                <Button variant="secondary" size="sm" disabled={busy} onClick={() => run([active])}>Write again</Button>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => run([active], true)}>Write again</Button>
               </div>
             )}
           </div>
@@ -95,12 +96,12 @@ export default function ReportsPage({ symbol, reports, setReport }) {
             </>
           ) : report?.status === 'writing' || report?.status === 'queued' ? (
             <p className="text-text-secondary animate-pulse">
-              {report.status === 'writing' ? `Reading the data on ${symbol} and writing. This usually takes under a minute.` : 'Waiting for the report before it to finish.'}
+              {report.status === 'writing' ? `Reading the data on ${shortSymbol(symbol)} and writing. This usually takes under a minute.` : 'Waiting for the report before it to finish.'}
             </p>
           ) : (
             <div>
               {report?.status === 'failed' && <p role="alert" className="border-l-4 border-accent-gold pl-3 mb-4">{report.error}</p>}
-              <p className="text-text-secondary mb-4">{analyst.desc} for {symbol}, written up from live data.</p>
+              <p className="text-text-secondary mb-4">{analyst.desc} for {shortSymbol(symbol)}, written up from live data.</p>
               <Button disabled={busy} onClick={() => run([active])}>{report ? 'Try again' : 'Write this report'}</Button>
             </div>
           )}

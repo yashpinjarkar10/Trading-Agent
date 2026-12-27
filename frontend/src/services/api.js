@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : ''); // same address in production
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -9,26 +9,14 @@ const api = axios.create({
   },
 });
 
+const writeReport = (analyst) => async (ticker, fresh = false) =>
+  (await api.post(`/api/analysis/${analyst}`, { ticker, fresh })).data;
+
 export const analysisAPI = {
-  market: async (ticker) => {
-    const response = await api.post('/api/analysis/market', { ticker });
-    return response.data;
-  },
-
-  fundamentals: async (ticker) => {
-    const response = await api.post('/api/analysis/fundamentals', { ticker });
-    return response.data;
-  },
-
-  news: async (ticker) => {
-    const response = await api.post('/api/analysis/news', { ticker });
-    return response.data;
-  },
-  
-  sentiment: async (ticker) => {
-    const response = await api.post('/api/analysis/sentiment', { ticker });
-    return response.data;
-  },
+  market: writeReport('market'),
+  fundamentals: writeReport('fundamentals'),
+  news: writeReport('news'),
+  sentiment: writeReport('sentiment'),
 };
 
 // Bug #9: Per-browser-session thread id; persisted in localStorage so a user's
@@ -59,6 +47,7 @@ export const chatAPI = {
    *
    * @param {string} message
    * @param {string} threadId
+   * @param {string} symbol  the stock on screen
    * @param {object} callbacks
    * @param {(token: string) => void}       callbacks.onToken    — fired per LLM token
    * @param {(nodes: string[]) => void}     callbacks.onProgress — fired when active agents change
@@ -66,7 +55,7 @@ export const chatAPI = {
    * @param {(error: string) => void}       callbacks.onError    — fired on error
    * @returns {() => void} abort — call this to cancel the stream
    */
-  sendMessageStream: (message, threadId, { onToken, onProgress, onDone, onError } = {}) => {
+  sendMessageStream: (message, threadId, symbol, { onToken, onProgress, onDone, onError } = {}) => {
     const controller = new AbortController();
 
     (async () => {
@@ -76,14 +65,15 @@ export const chatAPI = {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message,
+            symbol,
             thread_id: threadId || getOrCreateThreadId(),
           }),
           signal: controller.signal,
         });
 
         if (!res.ok) {
-          const text = await res.text();
-          onError?.(text || `HTTP ${res.status}`);
+          const body = await res.json().catch(() => null);
+          onError?.(typeof body?.detail === 'string' ? body.detail : 'The server couldn’t answer. Try again in a minute.');
           return;
         }
 
@@ -132,6 +122,8 @@ export const chatAPI = {
 };
 
 export const quoteAPI = {
+  search: async (q, signal) => (await api.get('/api/search', { params: { q }, signal })).data.results,
+  history: async (ticker) => (await api.get(`/api/history/${encodeURIComponent(ticker)}`)).data.days,
   get: async (ticker) => {
     const response = await api.get(`/api/quote/${encodeURIComponent(ticker)}`);
     return response.data;

@@ -56,12 +56,10 @@ class NodeProgressCallbackHandler(BaseCallbackHandler):
         self.thread_id = thread_id
 
     def on_chain_start(self, serialized, inputs, **kwargs):
-        # LangGraph node names appear in the 'name' field
-        if serialized and "name" in serialized:
-            name = serialized["name"]
-            if name and not name.startswith("LangGraph") and not name.startswith("Runnable"):
-                set_progress(self.thread_id, name)
-
+        # `serialized` is empty in current LangChain; the name comes on its own.
+        name = kwargs.get("name") or ""
+        if name.endswith(("Analyst", "Researcher", "Manager", "Trader")):
+            set_progress(self.thread_id, name)
 
 
 class TradingAgentsGraph:
@@ -274,7 +272,7 @@ class TradingAgentsGraph:
         if updates:
             self.memory_log.batch_update_with_outcomes(updates)
 
-    def propagate(self, company_name, trade_date, asset_type: str = "stock", thread_id: str = "default"):
+    def propagate(self, company_name, trade_date, asset_type: str = "stock", progress_id: str = "default"):
         """Run the trading agents graph for a company on a specific date.
 
         ``asset_type`` selects between the stock pipeline (default) and the
@@ -308,14 +306,14 @@ class TradingAgentsGraph:
                 logger.info("Starting fresh for %s on %s", company_name, trade_date)
 
         try:
-            return self._run_graph(company_name, trade_date, asset_type=asset_type, thread_id=thread_id)
+            return self._run_graph(company_name, trade_date, asset_type=asset_type, progress_id=progress_id)
         finally:
             if self._checkpointer_ctx is not None:
                 self._checkpointer_ctx.__exit__(None, None, None)
                 self._checkpointer_ctx = None
                 self.graph = self.workflow.compile()
 
-    def _run_graph(self, company_name, trade_date, asset_type: str = "stock", thread_id: str = "default"):
+    def _run_graph(self, company_name, trade_date, asset_type: str = "stock", progress_id: str = "default"):
         """Execute the graph and write the resulting state to disk and memory log."""
         # Initialize state — inject memory log context for PM.
         past_context = self.memory_log.get_past_context(company_name)
@@ -337,7 +335,7 @@ class TradingAgentsGraph:
         # Add progress tracking callback
         if "callbacks" not in args["config"]:
             args["config"]["callbacks"] = []
-        args["config"]["callbacks"].append(NodeProgressCallbackHandler(thread_id))
+        args["config"]["callbacks"].append(NodeProgressCallbackHandler(progress_id))
 
 
         if self.debug:

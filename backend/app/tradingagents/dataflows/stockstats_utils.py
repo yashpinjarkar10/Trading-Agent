@@ -7,6 +7,9 @@ from yfinance.exceptions import YFRateLimitError
 from stockstats import wrap
 from typing import Annotated
 import os
+import uuid
+
+from app.config.settings import settings
 from .config import get_config
 from .utils import safe_ticker_component
 
@@ -48,7 +51,7 @@ def _clean_dataframe(data: pd.DataFrame) -> pd.DataFrame:
 def load_ohlcv(symbol: str, curr_date: str) -> pd.DataFrame:
     """Fetch OHLCV data with caching, filtered to prevent look-ahead bias.
 
-    Downloads 15 years of data up to today and caches per symbol. On
+    Downloads 5 years of data up to today and caches per symbol. On
     subsequent calls the cache is reused. Rows after curr_date are
     filtered out so backtests never see future prices.
     """
@@ -59,19 +62,20 @@ def load_ohlcv(symbol: str, curr_date: str) -> pd.DataFrame:
     config = get_config()
     curr_date_dt = pd.to_datetime(curr_date)
 
-    # Cache uses a fixed window (15y to today) so one file per symbol
+    # One file per symbol, refreshed every 15 minutes while the market moves.
     today_date = pd.Timestamp.today()
     start_date = today_date - pd.DateOffset(years=5)
     start_str = start_date.strftime("%Y-%m-%d")
-    end_str = today_date.strftime("%Y-%m-%d")
+    # Yahoo leaves the end date out, so ask for tomorrow to get today.
+    end_str = (today_date + pd.DateOffset(days=1)).strftime("%Y-%m-%d")
 
     os.makedirs(config["data_cache_dir"], exist_ok=True)
     data_file = os.path.join(
         config["data_cache_dir"],
-        f"{safe_symbol}-YFin-data-{start_str}-{end_str}.csv",
+        f"{safe_symbol}-prices.csv",
     )
 
-    if os.path.exists(data_file):
+    if os.path.exists(data_file) and time.time() - os.path.getmtime(data_file) < settings.CACHE_TTL_OHLCV:
         data = pd.read_csv(data_file, on_bad_lines="skip", encoding="utf-8")
     else:
         data = yf_retry(lambda: yf.download(
@@ -82,8 +86,13 @@ def load_ohlcv(symbol: str, curr_date: str) -> pd.DataFrame:
             progress=False,
             auto_adjust=True,
         ))
+        if data is None or data.empty:
+            raise RuntimeError(f"Yahoo Finance returned no prices for {symbol}")
         data = data.reset_index()
-        data.to_csv(data_file, index=False, encoding="utf-8")
+        # Written aside then swapped in, so a parallel run never reads half a file.
+        partial = f"{data_file}.{uuid.uuid4().hex}"
+        data.to_csv(partial, index=False, encoding="utf-8")
+        os.replace(partial, data_file)
 
     data = _clean_dataframe(data)
 
@@ -105,29 +114,3 @@ def filter_financials_by_date(data: pd.DataFrame, curr_date: str) -> pd.DataFram
     cutoff = pd.Timestamp(curr_date)
     mask = pd.to_datetime(data.columns, errors="coerce") <= cutoff
     return data.loc[:, mask]
-
-
-class StockstatsUtils:
-    @staticmethod
-    def get_stock_stats(
-        symbol: Annotated[str, "ticker symbol for the company"],
-        indicator: Annotated[
-            str, "quantitative indicators based off of the stock data for the company"
-        ],
-        curr_date: Annotated[
-            str, "curr date for retrieving stock price data, YYYY-mm-dd"
-        ],
-    ):
-        data = load_ohlcv(symbol, curr_date)
-        df = wrap(data)
-        df["Date"] = df["Date"].dt.strftime("%Y-%m-%d")
-        curr_date_str = pd.to_datetime(curr_date).strftime("%Y-%m-%d")
-
-        df[indicator]  # trigger stockstats to calculate the indicator
-        matching_rows = df[df["Date"].str.startswith(curr_date_str)]
-
-        if not matching_rows.empty:
-            indicator_value = matching_rows[indicator].values[0]
-            return indicator_value
-        else:
-            return "N/A: Not a trading day (weekend or holiday)"

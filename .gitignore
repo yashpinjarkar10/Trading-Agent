@@ -230,3 +230,6 @@ frontend/.env
 /docs
 # World events database (rebuilt by the server)
 backend/data/events.sqlite*
+backend/data/usage.sqlite*
+backend/data/local/
+backend/static/

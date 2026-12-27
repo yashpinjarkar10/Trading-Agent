@@ -22,8 +22,9 @@ dependencies = [
     "seaborn>=0.13.2",
     "uvicorn>=0.35.0",
     "websockets>=15.0.1",
-    "yfinance>=0.2.66",
+    "yfinance>=1.9",
     "redis>=5.0.0",
+    "requests>=2.32",
     "langgraph-checkpoint-sqlite>=3",
     "aiosqlite<0.22",  # 0.22 removed Connection.is_alive(), used by the saver above
     "sse-starlette>=3.0.3",  # used by playground.py
@@ -38,3 +39,6 @@ dependencies = [
     "stockstats>=0.6.8",
     "pydantic-settings>=2.14.1",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

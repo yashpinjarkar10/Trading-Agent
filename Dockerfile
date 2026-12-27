@@ -1,47 +1,27 @@
-# Use Python 3.11 as base image (Hugging Face Spaces compatible)
-FROM python:3.11-slim
+# The whole site in one container: the backend also serves the built website.
+FROM node:22-slim AS website
+WORKDIR /site
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
 
-# Set working directory
+FROM python:3.12-slim
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 WORKDIR /app
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY backend/ ./
+COPY --from=website /site/dist ./static
 
-# Set environment variables
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PORT=7860
-
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    build-essential \
-    curl \
-    software-properties-common \
-    git \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements files first (for better Docker layer caching)
-COPY requirements.txt .
-COPY pyproject.toml .
-
-# Install Python dependencies
-RUN pip install --no-cache-dir --upgrade pip
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application code
-COPY . .
-
-# Create necessary directories if they don't exist
-RUN mkdir -p static/css static/js templates
-
-# Create a non-root user for security (Linux best practice)
-RUN useradd --create-home --shell /bin/bash app
-RUN chown -R app:app /app
+# Everything the app writes goes in /app/data. Mount a disk there to keep it.
+RUN useradd --create-home --uid 1000 app && mkdir -p data && chown -R app:app data
 USER app
-
-# Expose the port that Hugging Face Spaces expects
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PORT=7860 \
+    TRADINGAGENTS_RESULTS_DIR=data/logs \
+    TRADINGAGENTS_CACHE_DIR=data/cache \
+    TRADINGAGENTS_MEMORY_LOG_PATH=data/memory/trading_memory.md
 EXPOSE 7860
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:7860/api/health || exit 1
-
-# Command to run the application
-CMD ["python", "main.py"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s \
+    CMD python -c "import os,urllib.request as u; u.urlopen(f'http://localhost:{os.environ[\"PORT\"]}/api/health')"
+CMD ["python", "-m", "app.main"]

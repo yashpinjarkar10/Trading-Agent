@@ -1,13 +1,22 @@
 """yfinance-based news data fetching functions."""
 
+import logging
+import re
+from email.utils import parsedate_to_datetime
 from typing import Optional
+from urllib.parse import quote
 
+import feedparser
+import requests
 import yfinance as yf
-from datetime import datetime
+from datetime import datetime, timezone
+from itertools import chain, zip_longest
 from dateutil.relativedelta import relativedelta
 
 from .config import get_config
 from .stockstats_utils import yf_retry
+
+logger = logging.getLogger(__name__)
 
 
 def _extract_article_data(article: dict) -> dict:
@@ -47,8 +56,43 @@ def _extract_article_data(article: dict) -> dict:
             "summary": article.get("summary", ""),
             "publisher": article.get("publisher", "Unknown"),
             "link": article.get("link", ""),
-            "pub_date": None,
+            "pub_date": datetime.fromtimestamp(article["providerPublishTime"], timezone.utc)
+            if article.get("providerPublishTime") else None,
         }
+
+
+ENOUGH_STORIES = 5
+# Permanent price pages that Google lists as if they were news.
+_PRICE_PAGE = re.compile(r"(share|stock) price|stock analysis|price & chart|option chain|market cap", re.I)
+
+
+def _yahoo_company_news(ticker: str, limit: int) -> list[dict]:
+    articles = yf_retry(lambda: yf.Ticker(ticker).get_news(count=limit))
+    return [_extract_article_data(a) for a in articles or []]
+
+
+def _google_company_news(ticker: str, limit: int) -> list[dict]:
+    """Fills in where Yahoo is thin, which is most Indian companies."""
+    info = yf_retry(lambda: yf.Ticker(ticker).info) or {}
+    name = info.get("longName") or info.get("shortName")
+    if not name:
+        return []
+    name = re.sub(r"[,.]?\s+(Limited|Ltd|Inc|Corporation|Corp|plc)\.?$", "", name, flags=re.I)
+    region = "hl=en-IN&gl=IN&ceid=IN:en" if ticker.endswith((".NS", ".BO")) else "hl=en-US&gl=US&ceid=US:en"
+    query = quote(f'"{name}" when:7d')
+    response = requests.get(f"https://news.google.com/rss/search?q={query}&{region}", timeout=10)
+    response.raise_for_status()
+
+    stories = []
+    for entry in feedparser.parse(response.content).entries:
+        publisher = (entry.get("source") or {}).get("title", "Unknown")
+        title = entry.title.removesuffix(f" - {publisher}")
+        if not _PRICE_PAGE.search(title):
+            stories.append({
+                "title": title, "summary": "", "publisher": publisher, "link": "",
+                "pub_date": parsedate_to_datetime(entry.published) if entry.get("published") else None,
+            })
+    return stories[:limit]
 
 
 def get_news_yfinance(
@@ -68,44 +112,37 @@ def get_news_yfinance(
         Formatted string containing news articles
     """
     article_limit = get_config()["news_article_limit"]
-    try:
-        stock = yf.Ticker(ticker)
-        news = yf_retry(lambda: stock.get_news(count=article_limit))
+    start_dt = datetime.strptime(start_date, "%Y-%m-%d")
+    end_dt = datetime.strptime(end_date, "%Y-%m-%d") + relativedelta(days=1)
 
-        if not news:
-            return f"No news found for {ticker}"
+    def in_range(stories):
+        return [s for s in stories if s["pub_date"] and start_dt <= s["pub_date"].replace(tzinfo=None) <= end_dt]
 
-        # Parse date range for filtering
-        start_dt = datetime.strptime(start_date, "%Y-%m-%d")
-        end_dt = datetime.strptime(end_date, "%Y-%m-%d")
+    stories, working = [], False
+    for source in (_yahoo_company_news, _google_company_news):
+        try:
+            seen = {s["title"] for s in stories}
+            stories += [s for s in in_range(source(ticker, article_limit)) if s["title"] not in seen]
+            working = True
+        except Exception as exc:
+            logger.warning("%s failed for %s: %s", source.__name__, ticker, exc)
+        if len(stories) >= ENOUGH_STORIES:
+            break
 
-        news_str = ""
-        filtered_count = 0
+    if not working:
+        return f"<news for {ticker} unavailable right now. Say so and do not guess the headlines.>"
+    if not stories:
+        return f"No news found for {ticker} between {start_date} and {end_date}"
 
-        for article in news:
-            data = _extract_article_data(article)
-
-            # Filter by date if publish time is available
-            if data["pub_date"]:
-                pub_date_naive = data["pub_date"].replace(tzinfo=None)
-                if not (start_dt <= pub_date_naive <= end_dt + relativedelta(days=1)):
-                    continue
-
-            news_str += f"### {data['title']} (source: {data['publisher']})\n"
-            if data["summary"]:
-                news_str += f"{data['summary']}\n"
-            if data["link"]:
-                news_str += f"Link: {data['link']}\n"
-            news_str += "\n"
-            filtered_count += 1
-
-        if filtered_count == 0:
-            return f"No news found for {ticker} between {start_date} and {end_date}"
-
-        return f"## {ticker} News, from {start_date} to {end_date}:\n\n{news_str}"
-
-    except Exception as e:
-        return f"Error fetching news for {ticker}: {str(e)}"
+    text = ""
+    for story in stories[:article_limit]:
+        text += f"### {story['title']} (source: {story['publisher']}, {story['pub_date']:%Y-%m-%d})\n"
+        if story["summary"]:
+            text += f"{story['summary']}\n"
+        if story["link"]:
+            text += f"Link: {story['link']}\n"
+        text += "\n"
+    return f"## {ticker} News, from {start_date} to {end_date}:\n\n{text}"
 
 
 def get_global_news_yfinance(
@@ -133,70 +170,40 @@ def get_global_news_yfinance(
         limit = config["global_news_article_limit"]
     search_queries = config["global_news_queries"]
 
-    all_news = []
-    seen_titles = set()
+    curr_dt = datetime.strptime(curr_date, "%Y-%m-%d")
+    start_dt = curr_dt - relativedelta(days=look_back_days)
+    end_dt = curr_dt + relativedelta(days=1)
 
-    try:
-        for query in search_queries:
-            search = yf_retry(lambda q=query: yf.Search(
-                query=q,
-                news_count=limit,
-                enable_fuzzy_query=True,
-            ))
+    by_topic = []
+    for query in search_queries:
+        try:
+            found = yf_retry(lambda: yf.Search(query, news_count=limit, enable_fuzzy_query=True)).news
+        except Exception as exc:
+            logger.warning("News search failed for %r: %s", query, exc)
+            continue
+        by_topic.append([_extract_article_data(a) for a in found or []])
 
-            if search.news:
-                for article in search.news:
-                    # Handle both flat and nested structures
-                    if "content" in article:
-                        data = _extract_article_data(article)
-                        title = data["title"]
-                    else:
-                        title = article.get("title", "")
+    if not by_topic:
+        return "Global news is unavailable right now."
 
-                    # Deduplicate by title
-                    if title and title not in seen_titles:
-                        seen_titles.add(title)
-                        all_news.append(article)
+    # One story from each topic in turn, so no single topic fills the list.
+    stories, seen = [], set()
+    for story in chain.from_iterable(zip_longest(*by_topic)):
+        if not story or story["title"] in seen or not story["pub_date"]:
+            continue
+        if start_dt <= story["pub_date"].replace(tzinfo=None) <= end_dt:
+            seen.add(story["title"])
+            stories.append(story)
 
-            if len(all_news) >= limit:
-                break
+    if not stories:
+        return f"No global news found for {curr_date}"
 
-        if not all_news:
-            return f"No global news found for {curr_date}"
-
-        # Calculate date range
-        curr_dt = datetime.strptime(curr_date, "%Y-%m-%d")
-        start_dt = curr_dt - relativedelta(days=look_back_days)
-        start_date = start_dt.strftime("%Y-%m-%d")
-
-        news_str = ""
-        for article in all_news[:limit]:
-            # Handle both flat and nested structures
-            if "content" in article:
-                data = _extract_article_data(article)
-                # Skip articles published after curr_date (look-ahead guard)
-                if data.get("pub_date"):
-                    pub_naive = data["pub_date"].replace(tzinfo=None) if hasattr(data["pub_date"], "replace") else data["pub_date"]
-                    if pub_naive > curr_dt + relativedelta(days=1):
-                        continue
-                title = data["title"]
-                publisher = data["publisher"]
-                link = data["link"]
-                summary = data["summary"]
-            else:
-                title = article.get("title", "No title")
-                publisher = article.get("publisher", "Unknown")
-                link = article.get("link", "")
-                summary = ""
-
-            news_str += f"### {title} (source: {publisher})\n"
-            if summary:
-                news_str += f"{summary}\n"
-            if link:
-                news_str += f"Link: {link}\n"
-            news_str += "\n"
-
-        return f"## Global Market News, from {start_date} to {curr_date}:\n\n{news_str}"
-
-    except Exception as e:
-        return f"Error fetching global news: {str(e)}"
+    text = ""
+    for story in stories[:limit]:
+        text += f"### {story['title']} (source: {story['publisher']}, {story['pub_date']:%Y-%m-%d})\n"
+        if story["summary"]:
+            text += f"{story['summary']}\n"
+        if story["link"]:
+            text += f"Link: {story['link']}\n"
+        text += "\n"
+    return f"## Global Market News, from {start_dt:%Y-%m-%d} to {curr_date}:\n\n{text}"

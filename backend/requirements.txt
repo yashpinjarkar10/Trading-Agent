@@ -2,12 +2,15 @@
 fastapi
 uvicorn
 python-multipart
+jinja2
+sse-starlette
+websockets
 aiofiles
 
 # Data Processing and Analysis
 pandas
 numpy
-yfinance
+yfinance>=1.9
 stockstats
 
 # Web Scraping and APIs
@@ -21,6 +24,7 @@ langgraph-checkpoint-sqlite>=3
 aiosqlite<0.22
 langchain-core>=1
 langchain-google-genai>=4
+google-genai
 
 # Sentiment analysis (Bug #3 — finance-tuned VADER overlay)
 vaderSentiment

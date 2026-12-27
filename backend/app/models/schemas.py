@@ -3,10 +3,8 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class AnalysisRequest(BaseModel):
-    ticker: str = Field(..., min_length=1, max_length=20)
-    period: str | None = "1y"
-    days_back: int | None = Field(7, ge=1, le=90)
-    max_articles: int | None = Field(50, ge=1, le=200)
+    ticker: str = Field(..., min_length=1, max_length=60)
+    fresh: bool = False  # True skips a report written in the last half hour
 
 
 class AnalysisResponse(BaseModel):
@@ -20,6 +18,7 @@ class AnalysisResponse(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
     thread_id: str = Field(..., min_length=8, max_length=128)
+    symbol: str | None = Field(None, max_length=60)  # the stock on screen
 
     @field_validator("thread_id")
     @classmethod
@@ -41,12 +40,3 @@ class HealthResponse(BaseModel):
     status: str
     timestamp: str
     version: str
-
-
-class PopularTicker(BaseModel):
-    symbol: str
-    name: str
-
-
-class TickersResponse(BaseModel):
-    tickers: list[PopularTicker]

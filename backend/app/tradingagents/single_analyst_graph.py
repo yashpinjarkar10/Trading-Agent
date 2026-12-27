@@ -1,5 +1,4 @@
-import os
-from typing import Optional
+import re
 from datetime import datetime
 from langchain_core.messages import HumanMessage
 from langgraph.graph import StateGraph, START, END
@@ -8,7 +7,8 @@ from langgraph.prebuilt import ToolNode
 from app.tradingagents.agents.utils.agent_states import AgentState
 from langchain_google_genai import ChatGoogleGenerativeAI
 from app.config.settings import settings
-from app.tradingagents.default_config import DEFAULT_CONFIG
+from app.cache import cache
+from app.usage import REPORT, spend
 
 from app.tradingagents.agents.analysts.market_analyst import create_market_analyst
 from app.tradingagents.agents.analysts.fundamentals_analyst import create_fundamentals_analyst
@@ -27,10 +27,21 @@ from app.tradingagents.agents.utils.agent_utils import (
     get_insider_transactions
 )
 
-def run_single_analyst(ticker: str, analyst_type: str, config: Optional[dict] = None) -> str:
-    """Runs a single analyst node from the TradingAgentsGraph and returns its markdown report."""
-    config = config or DEFAULT_CONFIG
-    
+REPORT_TTL = 1800
+
+
+def run_single_analyst(ticker: str, analyst_type: str, fresh: bool = False) -> str:
+    """One analyst's markdown report. Reused for half an hour, because the free
+    Gemini plan is small and the chat and the Reports page ask for the same ones."""
+    key = f"report:{ticker}:{analyst_type}"
+    if fresh:
+        cache.delete(key)
+    return cache.get_or_set(key, lambda: _write_report(ticker, analyst_type), REPORT_TTL)
+
+
+def _write_report(ticker: str, analyst_type: str) -> str:
+    spend(REPORT)
+
     # Initialize LLM directly
     llm = ChatGoogleGenerativeAI(
         model=settings.GEMINI_MODEL,
@@ -86,7 +97,7 @@ def run_single_analyst(ticker: str, analyst_type: str, config: Optional[dict] = 
         "messages": [HumanMessage(content=ticker)],
         "company_of_interest": ticker,
         "trade_date": today,
-        "asset_type": "stock",
+        "asset_type": "crypto" if ticker.endswith("-USD") else "stock",
         "market_report": "",
         "sentiment_report": "",
         "news_report": "",
@@ -96,4 +107,9 @@ def run_single_analyst(ticker: str, analyst_type: str, config: Optional[dict] = 
     # Run the graph
     result = graph.invoke(initial_state)
     
-    return result.get(report_key, "No report generated.")
+    report = (result.get(report_key) or "").strip()
+    if not report:
+        raise RuntimeError(f"The {analyst_type} analyst returned an empty report for {ticker}")
+    # The shared prompt makes analysts open with a trade call meant for the full
+    # team. One analyst alone shouldn't be handing out buy or sell.
+    return re.sub(r"(?m)^.*FINAL TRANSACTION PROPOSAL.*$\n*", "", report).strip()

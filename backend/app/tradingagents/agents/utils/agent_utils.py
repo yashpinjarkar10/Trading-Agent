@@ -48,6 +48,8 @@ def build_instrument_context(ticker: str, asset_type: str = "stock") -> str:
         f"The {instrument_label} to analyze is `{ticker}`. "
         "Use this exact ticker in every tool call, report, and recommendation, "
         "preserving any exchange suffix (e.g. `.TO`, `.L`, `.HK`, `.T`, `-USD`)."
+        " Give amounts in the currency the data states. If a tool returns nothing or says it is"
+        " unavailable, say that plainly and never invent figures, headlines or posts."
         + extra_hint
     )
 

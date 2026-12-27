@@ -3,8 +3,7 @@ from datetime import datetime
 from dateutil.relativedelta import relativedelta
 import pandas as pd
 import yfinance as yf
-import os
-from .stockstats_utils import StockstatsUtils, _clean_dataframe, yf_retry, load_ohlcv, filter_financials_by_date
+from .stockstats_utils import yf_retry, load_ohlcv, filter_financials_by_date
 
 def get_YFin_data_online(
     symbol: Annotated[str, "ticker symbol of the company"],
@@ -19,7 +18,9 @@ def get_YFin_data_online(
     ticker = yf.Ticker(symbol.upper())
 
     # Fetch historical data for the specified date range
-    data = yf_retry(lambda: ticker.history(start=start_date, end=end_date))
+    # Yahoo leaves the end date out, so ask for one more day to include it.
+    day_after = (datetime.strptime(end_date, "%Y-%m-%d") + relativedelta(days=1)).strftime("%Y-%m-%d")
+    data = yf_retry(lambda: ticker.history(start=start_date, end=day_after))
 
     # Check if data is empty
     if data.empty:
@@ -42,6 +43,7 @@ def get_YFin_data_online(
 
     # Add header information
     header = f"# Stock data for {symbol.upper()} from {start_date} to {end_date}\n"
+    header += f"# Currency: {(ticker.history_metadata or {}).get('currency', 'unknown')}\n"
     header += f"# Total records: {len(data)}\n"
     header += f"# Data retrieved on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
 
@@ -138,42 +140,11 @@ def get_stock_stats_indicators_window(
     curr_date_dt = datetime.strptime(curr_date, "%Y-%m-%d")
     before = curr_date_dt - relativedelta(days=look_back_days)
 
-    # Optimized: Get stock data once and calculate indicators for all dates
-    try:
-        indicator_data = _get_stock_stats_bulk(symbol, indicator, curr_date)
-        
-        # Generate the date range we need
-        current_dt = curr_date_dt
-        date_values = []
-        
-        while current_dt >= before:
-            date_str = current_dt.strftime('%Y-%m-%d')
-            
-            # Look up the indicator value for this date
-            if date_str in indicator_data:
-                indicator_value = indicator_data[date_str]
-            else:
-                indicator_value = "N/A: Not a trading day (weekend or holiday)"
-            
-            date_values.append((date_str, indicator_value))
-            current_dt = current_dt - relativedelta(days=1)
-        
-        # Build the result string
-        ind_string = ""
-        for date_str, value in date_values:
-            ind_string += f"{date_str}: {value}\n"
-        
-    except Exception as e:
-        print(f"Error getting bulk stockstats data: {e}")
-        # Fallback to original implementation if bulk method fails
-        ind_string = ""
-        curr_date_dt = datetime.strptime(curr_date, "%Y-%m-%d")
-        while curr_date_dt >= before:
-            indicator_value = get_stockstats_indicator(
-                symbol, indicator, curr_date_dt.strftime("%Y-%m-%d")
-            )
-            ind_string += f"{curr_date_dt.strftime('%Y-%m-%d')}: {indicator_value}\n"
-            curr_date_dt = curr_date_dt - relativedelta(days=1)
+    values = _get_stock_stats_bulk(symbol, indicator, curr_date)
+    first = before.strftime("%Y-%m-%d")
+    ind_string = "".join(f"{day}: {value}\n" for day, value in reversed(values.items()) if day >= first)
+    if not ind_string:
+        ind_string = "No trading days in this period.\n"
 
     result_str = (
         f"## {indicator} values from {before.strftime('%Y-%m-%d')} to {end_date}:\n\n"
@@ -214,35 +185,9 @@ def _get_stock_stats_bulk(
         if pd.isna(indicator_value):
             result_dict[date_str] = "N/A"
         else:
-            result_dict[date_str] = str(indicator_value)
+            result_dict[date_str] = f"{indicator_value:.8g}"
     
     return result_dict
-
-
-def get_stockstats_indicator(
-    symbol: Annotated[str, "ticker symbol of the company"],
-    indicator: Annotated[str, "technical indicator to get the analysis and report of"],
-    curr_date: Annotated[
-        str, "The current trading date you are trading on, YYYY-mm-dd"
-    ],
-) -> str:
-
-    curr_date_dt = datetime.strptime(curr_date, "%Y-%m-%d")
-    curr_date = curr_date_dt.strftime("%Y-%m-%d")
-
-    try:
-        indicator_value = StockstatsUtils.get_stock_stats(
-            symbol,
-            indicator,
-            curr_date,
-        )
-    except Exception as e:
-        print(
-            f"Error getting stockstats indicator data for indicator {indicator} on {curr_date}: {e}"
-        )
-        return ""
-
-    return str(indicator_value)
 
 
 def get_fundamentals(
@@ -254,21 +199,32 @@ def get_fundamentals(
         ticker_obj = yf.Ticker(ticker.upper())
         info = yf_retry(lambda: ticker_obj.info)
 
-        if not info:
+        if not (info.get("longName") or info.get("shortName")):
             return f"No fundamentals data found for symbol '{ticker}'"
 
+        # Yahoo mixes units (fractions, percents, plain ratios) and doesn't label
+        # them, so each figure gets its unit here instead of leaving AI to guess.
+        def percent(key):  # 0.068 means 6.8%
+            return None if info.get(key) is None else f"{info[key] * 100:.2f}%"
+
+        def ready_percent(key):  # 0.49 already means 0.49%
+            return None if info.get(key) is None else f"{info[key]:.2f}%"
+
+        debt = info.get("debtToEquity")  # 84.3 means 0.843 times equity
         fields = [
-            ("Name", info.get("longName")),
+            ("Name", info.get("longName") or info.get("shortName")),
             ("Sector", info.get("sector")),
             ("Industry", info.get("industry")),
+            ("Price currency", info.get("currency")),
+            ("Currency of revenue, profit and cash flow", info.get("financialCurrency")),
             ("Market Cap", info.get("marketCap")),
             ("PE Ratio (TTM)", info.get("trailingPE")),
             ("Forward PE", info.get("forwardPE")),
-            ("PEG Ratio", info.get("pegRatio")),
+            ("PEG Ratio", info.get("trailingPegRatio") or info.get("pegRatio")),
             ("Price to Book", info.get("priceToBook")),
             ("EPS (TTM)", info.get("trailingEps")),
             ("Forward EPS", info.get("forwardEps")),
-            ("Dividend Yield", info.get("dividendYield")),
+            ("Dividend Yield", ready_percent("dividendYield")),
             ("Beta", info.get("beta")),
             ("52 Week High", info.get("fiftyTwoWeekHigh")),
             ("52 Week Low", info.get("fiftyTwoWeekLow")),
@@ -278,13 +234,13 @@ def get_fundamentals(
             ("Gross Profit", info.get("grossProfits")),
             ("EBITDA", info.get("ebitda")),
             ("Net Income", info.get("netIncomeToCommon")),
-            ("Profit Margin", info.get("profitMargins")),
-            ("Operating Margin", info.get("operatingMargins")),
-            ("Return on Equity", info.get("returnOnEquity")),
-            ("Return on Assets", info.get("returnOnAssets")),
-            ("Debt to Equity", info.get("debtToEquity")),
+            ("Profit Margin", percent("profitMargins")),
+            ("Operating Margin", percent("operatingMargins")),
+            ("Return on Equity", percent("returnOnEquity")),
+            ("Return on Assets", percent("returnOnAssets")),
+            ("Debt to Equity", None if debt is None else f"{debt / 100:.2f} times"),
             ("Current Ratio", info.get("currentRatio")),
-            ("Book Value", info.get("bookValue")),
+            ("Book Value per share", info.get("bookValue")),
             ("Free Cash Flow", info.get("freeCashflow")),
         ]
 

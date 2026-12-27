@@ -75,7 +75,10 @@ class _InProcessCache:
 
     def set(self, key: str, value: bytes, ttl: int) -> None:
         with self._lock:
-            expires_at = time.time() + ttl if ttl else 0
+            now = time.time()
+            if len(self._store) >= 1000:  # drop expired entries so it can't grow forever
+                self._store = {k: v for k, v in self._store.items() if not v[0] or v[0] > now}
+            expires_at = now + ttl if ttl else 0
             self._store[key] = (expires_at, value)
 
     def delete(self, key: str) -> None:

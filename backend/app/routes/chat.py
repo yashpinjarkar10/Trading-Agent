@@ -2,11 +2,13 @@ import asyncio
 import json
 import logging
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import HumanMessage
 
 from app.models.schemas import ChatRequest
+from app.usage import QUESTION, LimitReached, identify, set_visitor, spend
+from app.utils.errors import explain
 from app.utils.progress import get_progress, clear_progress
 
 logger = logging.getLogger(__name__)
@@ -34,12 +36,22 @@ async def chat_stream(request: ChatRequest, http_request: Request):
     """
     graph = http_request.app.state.chat_graph
     thread_id = request.thread_id
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {"configurable": {"thread_id": thread_id, "symbol": request.symbol}}
     input_data = {"messages": [HumanMessage(content=request.message)]}
+
+    visitor = identify(http_request)
+    set_visitor(visitor)
+    try:
+        await asyncio.to_thread(spend, QUESTION)
+    except LimitReached as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
+
+    clear_progress(thread_id)
 
     async def event_generator():
         queue: asyncio.Queue = asyncio.Queue()
         full_response = ""
+        set_visitor(visitor)  # the stream runs in its own context
 
         # ── Producer 1: graph events (LLM tokens, node starts) ──────────
         async def stream_graph():
@@ -49,7 +61,8 @@ async def chat_stream(request: ChatRequest, http_request: Request):
                 ):
                     await queue.put(("graph", event))
             except Exception as exc:
-                await queue.put(("error", str(exc)))
+                logger.exception("chat failed")
+                await queue.put(("error", explain(exc)[1]))
             finally:
                 await queue.put(("graph_done", None))
 
@@ -73,10 +86,10 @@ async def chat_stream(request: ChatRequest, http_request: Request):
             while True:
                 try:
                     msg_type, data = await asyncio.wait_for(
-                        queue.get(), timeout=300  # 5-min hard cap
+                        queue.get(), timeout=300  # 5 minutes of silence
                     )
                 except asyncio.TimeoutError:
-                    yield _sse({"type": "error", "message": "Request timed out after 5 minutes"})
+                    yield _sse({"type": "error", "message": "Nothing came back for 5 minutes, so this was stopped. Ask again."})
                     break
 
                 if msg_type == "graph_done":

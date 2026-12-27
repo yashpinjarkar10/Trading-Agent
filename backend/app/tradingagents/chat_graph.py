@@ -2,11 +2,13 @@ import logging
 import os
 import pathlib
 import warnings
+from datetime import date
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Annotated, Optional
 
 from typing_extensions import TypedDict
-from langchain_core.messages import SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
@@ -56,6 +58,29 @@ invent unavailable data. Format final answers in concise Markdown.
 """
 
 
+MAX_TURNS = 8
+
+
+def recent_messages(messages: list) -> list:
+    """The last few turns, in a form Gemini accepts.
+
+    Stopping an answer halfway leaves a tool call with no result in the saved
+    chat. Gemini rejects that, which would break every later question too, so
+    those calls are left out. Long chats are cut so each one doesn't resend
+    every report ever written.
+    """
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    kept, dropped = [], set()
+    for m in messages:
+        calls = {c["id"] for c in getattr(m, "tool_calls", None) or []}
+        if calls and not calls <= answered:
+            dropped |= calls
+        elif not (isinstance(m, ToolMessage) and m.tool_call_id in dropped):
+            kept.append(m)
+    starts = [i for i, m in enumerate(kept) if isinstance(m, HumanMessage)]
+    return kept[starts[-MAX_TURNS]:] if len(starts) > MAX_TURNS else kept
+
+
 class State(TypedDict):
     """Conversation state representing user/agent messages and active ticker."""
     messages: Annotated[list, add_messages]
@@ -94,11 +119,15 @@ def create_chat_graph(checkpointer):
     )
     llm_with_tools = llm.bind_tools(CHAT_TOOLS)
 
-    def tool_calling_llm(state: State):
-        messages = state["messages"]
-        if not messages or not isinstance(messages[0], SystemMessage):
-            messages = [SystemMessage(content=SYSTEM_MESSAGE)] + messages
-        response = llm_with_tools.invoke(messages)
+    def tool_calling_llm(state: State, config: RunnableConfig):
+        system = f"{SYSTEM_MESSAGE}\nToday is {date.today():%A %d %B %Y}."
+        symbol = config.get("configurable", {}).get("symbol")
+        if symbol:
+            system += (
+                f"\nThe user is looking at {symbol} on screen. Questions that name no stock are "
+                f"about it, and when they mean it, pass exactly `{symbol}` to the tools."
+            )
+        response = llm_with_tools.invoke([SystemMessage(system), *recent_messages(state["messages"])])
         return {"messages": [response]}
 
     builder = StateGraph(State)

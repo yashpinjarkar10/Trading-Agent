@@ -1,9 +1,11 @@
 import asyncio
 import logging
+import pathlib
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 import uvicorn
 
 from app.config.settings import settings
@@ -64,6 +66,12 @@ def create_app() -> FastAPI:
     application.include_router(analysis.router)
     application.include_router(quote.router)
     application.include_router(events_router)
+
+    # In production the backend also serves the built website, so one container
+    # is the whole product.
+    if pathlib.Path(settings.STATIC_DIR, "index.html").is_file():
+        application.mount("/", StaticFiles(directory=settings.STATIC_DIR, html=True), name="website")
+        return application
 
     @application.get("/")
     async def root():

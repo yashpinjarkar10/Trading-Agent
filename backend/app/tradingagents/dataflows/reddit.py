@@ -1,17 +1,13 @@
-"""Reddit search fetcher for ticker-specific discussion posts.
+"""Reddit posts about a stock, through Reddit's official API.
 
-Uses Reddit's public JSON endpoints (``reddit.com/r/{sub}/search.json``)
-which do not require an API key. Public throughput is ~10 requests per
-minute per IP, well within budget for a single agent run that queries
-a handful of finance subreddits per ticker.
-
-Returns formatted plaintext blocks ready for prompt injection. Degrades
-gracefully — returns a placeholder string rather than raising, so callers
-never have to special-case missing data.
+Reddit refuses requests without an account, so this needs a free Reddit app
+(REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET). Without one, sentiment reports
+leave Reddit out. Returns text for the prompt and never raises.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import time
@@ -20,10 +16,32 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from app.cache import cache
+from app.config.settings import settings
+from app.symbols import short
+
 logger = logging.getLogger(__name__)
 
-_API = "https://www.reddit.com/r/{sub}/search.json?{qs}"
-_UA = "tradingagents/0.2 (+https://github.com/TauricResearch/TradingAgents)"
+_TOKEN_URL = "https://www.reddit.com/api/v1/access_token"
+_API = "https://oauth.reddit.com/r/{sub}/search?{qs}"
+_UA = "web:trading-agent:1.0"
+
+
+def enabled() -> bool:
+    return bool(settings.REDDIT_CLIENT_ID and settings.REDDIT_CLIENT_SECRET)
+
+
+def _token(timeout: float) -> str:
+    def fetch():
+        login = f"{settings.REDDIT_CLIENT_ID}:{settings.REDDIT_CLIENT_SECRET}".encode()
+        req = Request(_TOKEN_URL, data=b"grant_type=client_credentials", headers={
+            "User-Agent": _UA, "Authorization": "Basic " + base64.b64encode(login).decode(),
+        })
+        with urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read())["access_token"]
+
+    return cache.get_or_set("reddit:token", fetch, 3000)  # valid for an hour
+
 
 # Default subreddits ordered roughly by signal density for ticker-specific
 # discussion. wallstreetbets has the most volume but most noise; stocks /
@@ -36,7 +54,8 @@ def _fetch_subreddit(
     sub: str,
     limit: int,
     timeout: float,
-) -> list[dict]:
+) -> list[dict] | None:
+    """Posts, or None when Reddit refused, which is not the same as no posts."""
     qs = urlencode({
         "q": ticker,
         "restrict_sr": "on",
@@ -45,13 +64,13 @@ def _fetch_subreddit(
         "limit": limit,
     })
     url = _API.format(sub=sub, qs=qs)
-    req = Request(url, headers={"User-Agent": _UA, "Accept": "application/json"})
     try:
+        req = Request(url, headers={"User-Agent": _UA, "Authorization": f"Bearer {_token(timeout)}"})
         with urlopen(req, timeout=timeout) as resp:
             payload = json.loads(resp.read())
-    except (HTTPError, URLError, json.JSONDecodeError, TimeoutError) as exc:
+    except (HTTPError, URLError, json.JSONDecodeError, KeyError, TimeoutError) as exc:
         logger.warning("Reddit fetch failed for r/%s · %s: %s", sub, ticker, exc)
-        return []
+        return None
     children = (payload.get("data") or {}).get("children") or []
     return [c.get("data", {}) for c in children if isinstance(c, dict)]
 
@@ -69,12 +88,18 @@ def fetch_reddit_posts(
     ``inter_request_delay`` keeps us under Reddit's public rate limit
     (~10 req/min per IP) even if the caller queries many subreddits.
     """
+    ticker = short(ticker)  # people write RELIANCE, not RELIANCE.NS
     blocks = []
+    blocked = 0
     total_posts = 0
     for i, sub in enumerate(subreddits):
         if i > 0:
             time.sleep(inter_request_delay)
         posts = _fetch_subreddit(ticker, sub, limit_per_sub, timeout)
+        if posts is None:
+            blocked += 1
+            blocks.append(f"r/{sub}: <unavailable, Reddit refused the request>")
+            continue
         total_posts += len(posts)
         if not posts:
             blocks.append(f"r/{sub}: <no posts found mentioning {ticker.upper()} in the past 7 days>")
@@ -98,7 +123,9 @@ def fetch_reddit_posts(
             )
         blocks.append("\n".join(lines))
 
-    if total_posts == 0:
+    if blocked == len(blocks):
+        return "<Reddit unavailable: it refused every request. This says nothing about what people think.>"
+    if total_posts == 0 and not blocked:
         return (
             f"<no Reddit posts found mentioning {ticker.upper()} across "
             f"{', '.join(f'r/{s}' for s in subreddits)} in the past 7 days>"

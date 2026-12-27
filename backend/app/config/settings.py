@@ -27,7 +27,7 @@ class Settings(BaseSettings):
 
     # Redis (cache + future job broker / rate-limiter store)
     REDIS_URL: str = "redis://localhost:6379/0"
-    REDIS_ENABLED: bool = True
+    REDIS_ENABLED: bool = False  # off: a cache inside the server is used
 
     # Cache TTLs (seconds)
     CACHE_TTL_OHLCV: int = 900           # 15 min
@@ -40,6 +40,20 @@ class Settings(BaseSettings):
 
     # World events: SQLite file, created on first start
     EVENTS_DB_PATH: str = "data/events.sqlite"
+
+    # Daily AI allowance (see app/usage.py for what things cost)
+    USAGE_DB_PATH: str = "data/usage.sqlite"
+    VISITOR_DAILY_UNITS: int = 40
+    SITE_DAILY_UNITS: int = 400
+    # How many proxies the host puts in front of the app
+    PROXY_HOPS: int = 1
+
+    # Optional: a free Reddit app, https://www.reddit.com/prefs/apps
+    REDDIT_CLIENT_ID: str = ""
+    REDDIT_CLIENT_SECRET: str = ""
+
+    # Built website, served by the backend when this folder exists
+    STATIC_DIR: str = "static"
 
     DEBUG: bool = False
     LOG_LEVEL: str = "info"

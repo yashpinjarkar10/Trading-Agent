@@ -1,64 +1,47 @@
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.models.schemas import AnalysisRequest, AnalysisResponse
-from app.utils.ticker_validator import get_valid_ticker
+from app.symbols import resolve
 from app.tradingagents.single_analyst_graph import run_single_analyst
+from app.usage import LimitReached, identify, set_visitor
+from app.utils.errors import explain
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/analysis", tags=["analysis"])
 
 
-async def _run_analyst(request: AnalysisRequest, analysis_type: str) -> AnalysisResponse:
-    """Shared handler — runs a single analyst in a thread so the event loop stays free."""
+@router.post("/{analyst}", response_model=AnalysisResponse)
+async def analysis(
+    analyst: Literal["market", "fundamentals", "news", "sentiment"], request: AnalysisRequest, http_request: Request
+):
+    """Have one analyst write its report on a stock."""
+
+    set_visitor(identify(http_request))
+
+    def work():
+        symbol = resolve(request.ticker)
+        return symbol, run_single_analyst(symbol, analyst, fresh=request.fresh)
+
     try:
-        validated_ticker = get_valid_ticker(request.ticker)
-        logger.info("Running %s analysis for %s", analysis_type, validated_ticker)
+        # Slow and blocking, so it runs in a thread and other requests keep moving.
+        symbol, report = await asyncio.to_thread(work)
+    except LimitReached as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
+    except Exception as exc:
+        logger.exception("%s analysis failed for %s", analyst, request.ticker)
+        status, message = explain(exc)
+        raise HTTPException(status_code=status, detail=message)
 
-        # run_single_analyst is synchronous (LLM + data fetching).
-        # Push it to a thread so other requests are not blocked.
-        result = await asyncio.to_thread(
-            run_single_analyst, validated_ticker, analysis_type
-        )
-
-        return AnalysisResponse(
-            success=True,
-            analysis_type=analysis_type,
-            ticker=request.ticker,
-            timestamp=datetime.now().isoformat(),
-            result=result,
-        )
-    except Exception as e:
-        logger.exception("%s analysis failed for %s", analysis_type, request.ticker)
-        raise HTTPException(
-            status_code=500,
-            detail=f"{analysis_type.capitalize()} analysis failed. Please try again.",
-        )
-
-
-@router.post("/market", response_model=AnalysisResponse)
-async def market_analysis(request: AnalysisRequest):
-    """Run the Market Analyst on a stock."""
-    return await _run_analyst(request, "market")
-
-
-@router.post("/fundamentals", response_model=AnalysisResponse)
-async def fundamentals_analysis(request: AnalysisRequest):
-    """Run the Fundamentals Analyst on a stock."""
-    return await _run_analyst(request, "fundamentals")
-
-
-@router.post("/news", response_model=AnalysisResponse)
-async def news_analysis(request: AnalysisRequest):
-    """Run the News Analyst on a stock."""
-    return await _run_analyst(request, "news")
-
-
-@router.post("/sentiment", response_model=AnalysisResponse)
-async def sentiment_analysis(request: AnalysisRequest):
-    """Run the Sentiment Analyst on a stock."""
-    return await _run_analyst(request, "sentiment")
+    return AnalysisResponse(
+        success=True,
+        analysis_type=analyst,
+        ticker=symbol,
+        timestamp=datetime.now(timezone.utc).isoformat(),
+        result=report,
+    )

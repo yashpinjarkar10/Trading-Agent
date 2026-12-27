@@ -1,4 +1,5 @@
-from typing import Annotated
+import logging
+import os
 
 # Import from vendor-specific modules
 from .y_finance import (
@@ -22,10 +23,11 @@ from .alpha_vantage import (
     get_news as get_alpha_vantage_news,
     get_global_news as get_alpha_vantage_global_news,
 )
-from .alpha_vantage_common import AlphaVantageRateLimitError
 
 # Configuration and routing logic
 from .config import get_config
+
+logger = logging.getLogger(__name__)
 
 # Tools organized by category
 TOOLS_CATEGORIES = {
@@ -150,13 +152,18 @@ def route_to_vendor(method: str, *args, **kwargs):
     for vendor in fallback_vendors:
         if vendor not in VENDOR_METHODS[method]:
             continue
+        if vendor == "alpha_vantage" and not os.getenv("ALPHA_VANTAGE_API_KEY"):
+            continue
 
         vendor_impl = VENDOR_METHODS[method][vendor]
         impl_func = vendor_impl[0] if isinstance(vendor_impl, list) else vendor_impl
 
         try:
             return impl_func(*args, **kwargs)
-        except AlphaVantageRateLimitError:
-            continue  # Only rate limits trigger fallback
+        except ValueError:
+            raise  # bad arguments: the agent can correct and call again
+        except Exception as exc:
+            logger.warning("%s from %s failed: %s", method, vendor, exc)
 
-    raise RuntimeError(f"No available vendor for '{method}'")
+    # Tell the agent instead of losing the whole report over one missing piece.
+    return f"<{method} unavailable right now. Say so in the report and do not guess the figures.>"

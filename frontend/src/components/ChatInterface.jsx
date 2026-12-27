@@ -1,20 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
 import { chatAPI } from '../services/api';
+import { shortSymbol } from '../utils/symbol';
 import Markdown from './Markdown';
 import Button from './ui/Button';
-
-const AGENT_NAMES = {
-  market_analyst: 'Market analyst',
-  fundamentals_analyst: 'Fundamentals analyst',
-  news_analyst: 'News analyst',
-  sentiment_analyst: 'Sentiment analyst',
-  investment_debate: 'Bull and bear debate',
-  risk_debate: 'Risk review',
-  portfolio_manager: 'Portfolio manager',
-};
-
-const agentName = (id) => AGENT_NAMES[id] || id.replace(/_/g, ' ');
 
 export default function ChatInterface({ symbol }) {
   const [messages, setMessages] = useState([]);
@@ -47,7 +36,7 @@ export default function ChatInterface({ symbol }) {
     setMessages((m) => [...m, { role: 'user', content: q }]);
     setLoading(true);
     let failed = false;
-    abortRef.current = chatAPI.sendMessageStream(q, threadId, {
+    abortRef.current = chatAPI.sendMessageStream(q, threadId, symbol, {
       onToken: (token) => setStreaming((prev) => prev + token),
       onProgress: setAgents,
       onDone: (full) => {
@@ -56,12 +45,9 @@ export default function ChatInterface({ symbol }) {
       },
       onError: (err) => {
         failed = true;
-        const busy = /429|quota|503|high demand|overloaded/i.test(err);
         finish({
           role: 'error',
-          content: busy
-            ? 'Gemini’s free limit is reached or it is busy. Wait a minute, then ask again.'
-            : `That didn’t work: ${String(err).slice(0, 220)}`,
+          content: String(err).slice(0, 220),
         });
       },
     });
@@ -80,9 +66,9 @@ export default function ChatInterface({ symbol }) {
   };
 
   const prompts = [
-    `Should I worry about ${symbol} right now?`,
-    `Give me the full team’s view on ${symbol}`,
-    `How has ${symbol} traded this month?`,
+    `Should I worry about ${shortSymbol(symbol)} right now?`,
+    `Give me the full team’s view on ${shortSymbol(symbol)}`,
+    `How has ${shortSymbol(symbol)} traded this month?`,
     'Explain RSI in plain words',
   ];
 
@@ -117,7 +103,7 @@ export default function ChatInterface({ symbol }) {
           <div>
             {streaming && <Message role="assistant" content={streaming} />}
             <p className="mt-2 text-sm text-text-muted animate-pulse">
-              {agents.length > 0 ? `Working: ${agents.map(agentName).join(', ')}` : streaming ? 'Writing' : 'Reading the data. A full team view takes a few minutes.'}
+              {agents.length > 0 ? `${agents.at(-1)} is working, step ${agents.length} of 12` : streaming ? 'Writing' : 'Reading the data. A full team view takes a few minutes.'}
             </p>
           </div>
         )}
@@ -128,7 +114,7 @@ export default function ChatInterface({ symbol }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           aria-label="Your question"
-          placeholder={`Ask about ${symbol} or any stock`}
+          placeholder={`Ask about ${shortSymbol(symbol)} or any stock`}
           className="flex-1 min-w-0 h-11 rounded border border-border-strong bg-white px-3.5 text-[15px] placeholder:text-text-muted focus-ring"
         />
         {loading ? (

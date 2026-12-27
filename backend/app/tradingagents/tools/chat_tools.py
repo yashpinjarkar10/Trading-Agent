@@ -1,5 +1,6 @@
 import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextvars import copy_context
 from typing import Literal
 
 from langchain_core.tools import tool
@@ -8,7 +9,9 @@ from langchain_core.runnables.config import RunnableConfig
 from app.tradingagents.default_config import DEFAULT_CONFIG
 from app.tradingagents.graph.trading_graph import TradingAgentsGraph
 from app.tradingagents.single_analyst_graph import run_single_analyst
-from app.utils.ticker_validator import get_valid_ticker
+from app.symbols import resolve
+from app.usage import FULL_TEAM, spend
+from app.utils.errors import explain
 
 ANALYST_TYPES = {"market", "fundamentals", "news", "sentiment"}
 COMPARE_FOCUS_VALUES = ANALYST_TYPES | {"general"}
@@ -16,33 +19,25 @@ MAX_COMPARE_TICKERS = 4
 GENERAL_COMPARE_ANALYSTS = ("market", "fundamentals")
 
 
-def _normalize_ticker(ticker: str) -> str:
-    """Normalize and validate a stock ticker string."""
-    normalized = get_valid_ticker(ticker)
-    if not normalized:
-        raise ValueError("empty ticker")
-    return normalized
-
-
 def _run_single_analyst_report(ticker: str, analyst_type: str) -> str:
     """Run an individual analyst sub-pipeline and format the markdown report."""
     try:
-        normalized = _normalize_ticker(ticker)
+        normalized = resolve(ticker)
         report = run_single_analyst(normalized, analyst_type)
         return f"## {analyst_type.title()} Analysis for {normalized}\n\n{report}"
     except Exception as exc:
-        return f"Could not run {analyst_type} analysis for {ticker}: {exc}"
+        return f"Could not run {analyst_type} analysis for {ticker}: {explain(exc)[1]}"
 
 
 def _run_compare_job(index: int, ticker: str, analyst_type: str) -> tuple[int, str, str, str]:
     """Execute a single comparison worker task."""
     normalized = ticker
     try:
-        normalized = _normalize_ticker(ticker)
+        normalized = resolve(ticker)
         report = run_single_analyst(normalized, analyst_type)
         return index, normalized, analyst_type, report
     except Exception as exc:
-        return index, normalized, analyst_type, f"Could not analyze {ticker}: {exc}"
+        return index, normalized, analyst_type, f"Could not analyze {ticker}: {explain(exc)[1]}"
 
 
 @tool
@@ -58,21 +53,20 @@ def run_comprehensive_analysis(ticker: str, config: RunnableConfig) -> str:
         Comprehensive multi-agent analysis report including final decision.
     """
     try:
-        normalized = _normalize_ticker(ticker)
+        normalized = resolve(ticker)
+        spend(FULL_TEAM)
         today = datetime.datetime.now().strftime("%Y-%m-%d")
         thread_id = config.get("configurable", {}).get("thread_id", "default")
 
-        config_dict = DEFAULT_CONFIG.copy()
-        config_dict["llm_provider"] = "google"
-
         trading_graph = TradingAgentsGraph(
-            config=config_dict, 
+            config=DEFAULT_CONFIG, 
             selected_analysts=["market", "social", "news", "fundamentals"]
         )
         final_state, signal = trading_graph.propagate(
             company_name=normalized, 
             trade_date=today, 
-            thread_id=thread_id
+            asset_type="crypto" if normalized.endswith("-USD") else "stock",
+            progress_id=thread_id
         )
         
         report = f"## Comprehensive Analysis for {normalized} ({today})\n\n"
@@ -85,10 +79,12 @@ def run_comprehensive_analysis(ticker: str, config: RunnableConfig) -> str:
             report += f"### Fundamentals\n{final_state.get('fundamentals_report', '')}\n\n"
         if 'news_report' in final_state:
             report += f"### News\n{final_state.get('news_report', '')}\n\n"
+        if 'sentiment_report' in final_state:
+            report += f"### Sentiment\n{final_state.get('sentiment_report', '')}\n\n"
             
         return report
     except Exception as e:
-        return f"Could not analyze {ticker}: {e}"
+        return f"Could not analyze {ticker}: {explain(e)[1]}"
 
 
 @tool
@@ -173,7 +169,7 @@ def compare_stocks(
     max_workers = min(len(jobs), MAX_COMPARE_TICKERS)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
-            executor.submit(_run_compare_job, index, ticker, analyst_type): (ticker, analyst_type)
+            executor.submit(copy_context().run, _run_compare_job, index, ticker, analyst_type): (ticker, analyst_type)
             for index, (ticker, analyst_type) in enumerate(jobs)
         }
         for future in as_completed(futures):

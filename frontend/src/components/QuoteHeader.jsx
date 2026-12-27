@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { quoteAPI } from '../services/api';
+import SymbolSearch from './SymbolSearch';
+import { shortSymbol } from '../utils/symbol';
 
 const compact = (n) =>
   n == null ? 'n/a' : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(n);
@@ -15,7 +17,7 @@ function money(n, currency) {
   }
 }
 
-export default function QuoteHeader({ symbol, children }) {
+export default function QuoteHeader({ symbol, onSelect, children }) {
   const { data: q, isLoading, error } = useQuery({
     queryKey: ['quote', symbol],
     queryFn: () => quoteAPI.get(symbol),
@@ -26,10 +28,11 @@ export default function QuoteHeader({ symbol, children }) {
   if (error) {
     return (
       <div>
-        <h1 className="text-3xl font-bold">{symbol}</h1>
+        <h1 className="sr-only">{shortSymbol(symbol)}</h1>
+        <SymbolSearch name={shortSymbol(symbol)} onSelect={onSelect} />
         <p className="mt-1 text-text-secondary">
           {error.response?.data?.detail || 'Prices are unavailable right now.'}
-          {error.response?.status === 404 && ' For Indian stocks add .NS, for example RELIANCE.NS.'}
+          {error.response?.status === 404 && ' Click the name above to search for another.'}
         </p>
       </div>
     );
@@ -41,9 +44,10 @@ export default function QuoteHeader({ symbol, children }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
       <div className="min-w-0">
-        <h1 className="text-2xl sm:text-[28px] leading-tight font-bold">{q?.name || symbol}</h1>
+        <h1 className="sr-only">{q?.name || shortSymbol(symbol)}</h1>
+        <SymbolSearch name={q?.name || shortSymbol(symbol)} onSelect={onSelect} />
         <p className="text-sm text-text-muted">
-          {isLoading ? 'Loading price' : [`${symbol} on ${q.exchange || 'its exchange'}`, q.sector].filter(Boolean).join(', ')}
+          {isLoading ? 'Loading price' : [`${shortSymbol(symbol)} on ${q.exchange === 'CCC' ? 'Crypto' : q.exchange || 'its exchange'}`, q.sector].filter(Boolean).join(', ')}
         </p>
         <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
           <span className="text-[44px] sm:text-[56px] leading-none font-extrabold tracking-tight">{q ? money(q.price, q.currency) : '\u00a0'}</span>
@@ -58,8 +62,8 @@ export default function QuoteHeader({ symbol, children }) {
       {q && (
         <div className="flex flex-wrap items-end gap-x-9 gap-y-4 text-sm">
           <YearRange low={q.year_low} high={q.year_high} price={q.price} />
-          <Figure label="Market value" value={compact(q.market_cap)} />
-          <Figure label="Price to earnings" value={q.pe == null ? 'n/a' : q.pe.toFixed(1)} />
+          {q.market_cap != null && <Figure label="Market value" value={compact(q.market_cap)} />}
+          {q.pe != null && <Figure label="Price to earnings" value={q.pe.toFixed(1)} />}
           <Figure label="Shares traded" value={compact(q.volume)} />
           {children}
         </div>

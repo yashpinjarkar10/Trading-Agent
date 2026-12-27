@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
+import { tradingViewSymbol } from '../utils/symbol';
+
+const PriceChart = lazy(() => import('./PriceChart'));
 
 function loadTradingView() {
   return new Promise((resolve) => {
@@ -17,23 +20,21 @@ function loadTradingView() {
   });
 }
 
-// TradingView names Indian listings differently from Yahoo (RELIANCE.NS, RELIANCE.BO).
-const toTradingView = (s) => s.replace(/^(.+)\.(NS|BO)$/, 'BSE:$1').replace(/^([A-Z0-9]+)-USD$/, '$1USD');
-
-export default function ChartView({ symbol = 'AAPL', height = '100%' }) {
+export default function ChartView({ symbol, height = '100%' }) {
   const containerId = useRef(`tv_chart_${Math.random().toString(36).slice(2)}`).current;
 
+  const listing = tradingViewSymbol(symbol);
+
   useEffect(() => {
+    if (!listing) return;
     let cancelled = false;
     loadTradingView().then((TV) => {
       if (cancelled || !TV) return;
       const el = document.getElementById(containerId);
       if (el) el.innerHTML = '';
-      // Bug #7: accept bare ticker; TV auto-resolves exchange.
-      const s = toTradingView(String(symbol || 'AAPL').trim().toUpperCase());
       new TV.widget({
         autosize: true,
-        symbol: s,
+        symbol: listing,
         interval: 'D',
         timezone: 'exchange',
         theme: 'light',
@@ -51,11 +52,13 @@ export default function ChartView({ symbol = 'AAPL', height = '100%' }) {
       });
     });
     return () => { cancelled = true; };
-  }, [symbol, containerId]);
+  }, [listing, containerId]);
 
   return (
     <div className="relative h-full overflow-hidden rounded-lg border">
-      <div id={containerId} style={{ height, width: '100%' }} className="absolute inset-0" />
+      {listing
+        ? <div key={listing} id={containerId} style={{ height, width: '100%' }} className="absolute inset-0" />
+        : <Suspense fallback={null}><PriceChart symbol={symbol} /></Suspense>}
     </div>
   );
 }
