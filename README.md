@@ -1,8 +1,10 @@
 # Trading Agent
 
-Look up any stock, see its price and chart, and have a team of AI analysts read the numbers, the news and the mood. Built with FastAPI, LangGraph, Google Gemini and React.
+Stock research with a team of AI analysts. Look up any company, see its price and chart, and have the analysts read the accounts, the news and the market mood.
 
-It can be wrong, and it isn't financial advice.
+**Live site: https://trading-agent-silk.vercel.app**
+
+Built with FastAPI, LangGraph, Google Gemini and React. The AI can be wrong, and nothing here is financial advice.
 
 ## What it does
 
@@ -10,6 +12,18 @@ It can be wrong, and it isn't financial advice.
 - **Reports:** market, fundamentals, news and sentiment reports, one analyst each.
 - **Full team:** ask the chat for the full team's view. Four analysts report, a bull and a bear argue, a risk panel reviews, and a portfolio manager decides.
 - **World events:** earthquakes, disasters, economic releases and headlines on a map.
+
+## How the full team decides
+
+```mermaid
+graph LR
+    Q[Your question] --> A[Four analysts<br/>market, sentiment, news, fundamentals]
+    A --> D[Bull and bear researchers argue]
+    D --> M[Research manager weighs the case]
+    M --> T[Trader drafts a plan]
+    T --> R[Three risk analysts challenge it]
+    R --> P[Portfolio manager decides]
+```
 
 ## Run it on your computer
 
@@ -31,6 +45,8 @@ npm run dev
 Tests: `cd backend && uv run --with pytest pytest`
 
 ## Put it online
+
+The live site uses two free hosts: the website on Vercel and the backend on Render. Both publish by themselves when `main` changes. On Render's free plan the backend sleeps when unused, so the first visit can be slow.
 
 ### One container (simplest)
 
@@ -64,6 +80,7 @@ All in `backend/.env` or the host's environment. `backend/.env.example` lists ev
 | `VISITOR_DAILY_UNITS` | `40` | AI allowance per visitor per day |
 | `SITE_DAILY_UNITS` | `400` | AI allowance for the whole site per day |
 | `PROXY_HOPS` | `1` | Proxies in front of the app, used to tell visitors apart |
+| `CLIENT_IP_HEADER` | empty | More exact than `PROXY_HOPS`; use `cf-connecting-ip` on Render |
 | `CORS_ORIGINS` | localhost | Only for a website on another address |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | empty | Adds Reddit to sentiment reports |
 

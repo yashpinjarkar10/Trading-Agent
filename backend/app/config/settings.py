@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     SITE_DAILY_UNITS: int = 400
     # How many proxies the host puts in front of the app
     PROXY_HOPS: int = 1
+    # Or the header the host fills with the visitor's address. Only name one the
+    # host always overwrites, such as cf-connecting-ip behind Cloudflare (Render).
+    CLIENT_IP_HEADER: str = ""
 
     # Optional: a free Reddit app, https://www.reddit.com/prefs/apps
     REDDIT_CLIENT_ID: str = ""

@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from itertools import chain, zip_longest
 from dateutil.relativedelta import relativedelta
 
+from app.symbols import company
+
 from .config import get_config
 from .stockstats_utils import yf_retry
 
@@ -73,7 +75,7 @@ def _yahoo_company_news(ticker: str, limit: int) -> list[dict]:
 
 def _google_company_news(ticker: str, limit: int) -> list[dict]:
     """Fills in where Yahoo is thin, which is most Indian companies."""
-    info = yf_retry(lambda: yf.Ticker(ticker).info) or {}
+    info = company(ticker)
     name = info.get("longName") or info.get("shortName")
     if not name:
         return []

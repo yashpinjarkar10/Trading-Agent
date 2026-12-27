@@ -6,6 +6,7 @@ so the search box, the chat and the reports all go through this module.
 from __future__ import annotations
 
 import re
+import warnings
 
 import yfinance as yf
 
@@ -140,3 +141,37 @@ def resolve(text: str) -> str:
     if symbol is None:
         raise SymbolNotFound(text)
     return symbol
+
+
+def company(symbol: str) -> dict:
+    """Yahoo's facts about a company, cached for an hour.
+
+    Yahoo often refuses the full details to cloud servers. The price feed still
+    answers and carries the name, exchange and currency, so those never go missing.
+    """
+    def load():
+        try:
+            info = yf.Ticker(symbol).info or {}
+        except Exception:
+            info = {}
+        return info if info.get("longName") or info.get("shortName") else None
+
+    full = cache.get_or_set(f"company:{symbol}", load, 3600)
+    if full:
+        return full
+
+    def basics():
+        ticker = yf.Ticker(symbol)
+        ticker.history(period="5d")
+        meta = ticker.history_metadata or {}
+        found = {k: meta.get(k) for k in ("longName", "shortName", "fullExchangeName", "currency")}
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                found["marketCap"] = ticker.fast_info["marketCap"]
+        except Exception:
+            pass  # indices and crypto have no share count
+        return found if found.get("longName") or found.get("shortName") else None
+
+    # Kept briefly, so the full details are tried again soon.
+    return cache.get_or_set(f"basics:{symbol}", basics, 300) or {}

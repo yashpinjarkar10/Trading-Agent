@@ -7,6 +7,7 @@ Counts sit in SQLite so a restart doesn't hand out a fresh allowance.
 from __future__ import annotations
 
 import hashlib
+import logging
 import pathlib
 import sqlite3
 from contextlib import closing
@@ -16,6 +17,8 @@ from datetime import datetime, timezone
 from fastapi import Request
 
 from app.config.settings import settings
+
+logger = logging.getLogger(__name__)
 
 QUESTION, REPORT, FULL_TEAM = 1, 3, 15
 _SITE = "site"
@@ -33,7 +36,10 @@ def identify(request: Request) -> str | None:
     """An anonymous id for the visitor. The address itself is never stored."""
     address = request.client.host if request.client else "unknown"
     forwarded = [a.strip() for a in request.headers.get("x-forwarded-for", "").split(",") if a.strip()]
-    if forwarded:
+    named = request.headers.get(settings.CLIENT_IP_HEADER, "").strip() if settings.CLIENT_IP_HEADER else ""
+    if named:
+        address = named
+    elif forwarded:
         # Visitors can invent the left end; only what our own proxies added counts.
         address = forwarded[-min(max(settings.PROXY_HOPS, 1), len(forwarded))]
     elif address in {"127.0.0.1", "::1"}:
@@ -70,6 +76,7 @@ def spend(units: int) -> None:
                 db.execute("INSERT INTO usage VALUES (?, ?, ?) ON CONFLICT (day, who) DO UPDATE SET units = units + excluded.units", (day, who, units))
             db.execute("DELETE FROM usage WHERE day < ?", (day,))
             db.execute("COMMIT")
+            logger.info("AI use: %s took %d units", visitor[:8], units)
         except BaseException:
             db.execute("ROLLBACK")
             raise

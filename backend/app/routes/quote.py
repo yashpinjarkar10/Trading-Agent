@@ -7,7 +7,7 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException, Query
 
 from app.cache import cache
-from app.symbols import SymbolNotFound, clean, resolve, search
+from app.symbols import SymbolNotFound, clean, company, resolve, search
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +34,7 @@ def _load_quote(symbol: str) -> dict | None:
     days = _prices(symbol, "1y")
     if days.empty:
         return None
-    try:
-        info = yf.Ticker(symbol).info or {}
-    except Exception:
-        info = {}
+    info = company(symbol)
     return {
         "ticker": symbol,
         "name": info.get("longName") or info.get("shortName") or symbol,

@@ -3,6 +3,8 @@ from datetime import datetime
 from dateutil.relativedelta import relativedelta
 import pandas as pd
 import yfinance as yf
+from app.symbols import company
+
 from .stockstats_utils import yf_retry, load_ohlcv, filter_financials_by_date
 
 def get_YFin_data_online(
@@ -196,8 +198,7 @@ def get_fundamentals(
 ):
     """Get company fundamentals overview from yfinance."""
     try:
-        ticker_obj = yf.Ticker(ticker.upper())
-        info = yf_retry(lambda: ticker_obj.info)
+        info = company(ticker.upper())
 
         if not (info.get("longName") or info.get("shortName")):
             return f"No fundamentals data found for symbol '{ticker}'"
@@ -251,6 +252,9 @@ def get_fundamentals(
 
         header = f"# Company Fundamentals for {ticker.upper()}\n"
         header += f"# Data retrieved on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+
+        if info.get("trailingPE") is None and info.get("totalRevenue") is None:
+            lines.append("Ratios and margins are unavailable right now. Work from the statements and say so.")
 
         return header + "\n".join(lines)
 

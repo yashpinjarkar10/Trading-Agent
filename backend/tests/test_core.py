@@ -68,3 +68,21 @@ def test_visitors_run_out_but_the_owner_does_not(monkeypatch, tmp_path):
     assert allowed("a", 5) and not allowed("a", 1)
     assert allowed("b", 3) and not allowed("c", 1)  # whole site is used up
     assert allowed(None, 1000)
+
+
+def test_company_name_survives_yahoo_refusing_details(monkeypatch):
+    class Refused:
+        history_metadata = {"longName": "Apple Inc.", "currency": "USD"}
+        fast_info = {"marketCap": 5}
+
+        def __init__(self, symbol): ...
+        def history(self, period): ...
+
+        @property
+        def info(self):
+            raise RuntimeError("401")
+
+    monkeypatch.setattr(symbols.yf, "Ticker", Refused)
+    monkeypatch.setattr(symbols.cache, "get_or_set", lambda key, producer, ttl: producer())
+    facts = symbols.company("AAPL")
+    assert facts["longName"] == "Apple Inc." and facts["marketCap"] == 5
