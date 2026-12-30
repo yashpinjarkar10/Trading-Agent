@@ -1,0 +1,24 @@
+#!/bin/sh
+# Before backend changes reach main: test them, then publish them to the Space.
+# A failure stops the push. Git runs this through .git/hooks/pre-push.
+set -eu
+unset GIT_DIR
+root=$(git rev-parse --show-toplevel)
+while read -r _ new target old; do
+  [ "$target" = refs/heads/main ] || continue
+  case "$new" in *[!0]*) ;; *) continue ;; esac   # main is being deleted
+  if git cat-file -e "$old^{commit}" 2>/dev/null &&
+     git diff --quiet "$old" "$new" -- backend hosting; then
+    echo "Backend unchanged, nothing to publish."
+    continue
+  fi
+  : "${HF_TOKEN:?Set HF_TOKEN to publish the backend}"
+  copy=$(mktemp -d)
+  trap 'rm -rf "$copy"' EXIT
+  git archive "$new" backend | tar -x -C "$copy"
+  echo "Testing the backend..."
+  (cd "$copy/backend" && GEMINI_API_KEY=not-used UV_PROJECT_ENVIRONMENT="$root/backend/.venv" \
+    uv run --frozen --with pytest pytest -q -p no:cacheprovider) </dev/null
+  echo "Publishing the backend..."
+  REF="$new" "$root/hosting/push-space.sh" </dev/null
+done

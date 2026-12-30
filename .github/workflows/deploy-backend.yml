@@ -1,13 +1,7 @@
 name: Deploy backend
 
-# The website publishes itself through Vercel. This does the same for the backend.
+# Started by hand from the Actions page. Normally hosting/pre-push publishes.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - "hosting/**"
-      - ".github/workflows/deploy-backend.yml"
   workflow_dispatch:
 
 permissions:
