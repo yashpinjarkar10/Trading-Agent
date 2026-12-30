@@ -1,0 +1,50 @@
+name: Deploy backend
+
+# The website publishes itself through Vercel. This does the same for the backend.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "hosting/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: pipx install uv
+      - name: Test
+        working-directory: backend
+        env:
+          GEMINI_API_KEY: not-used-by-the-tests
+        run: uv run --frozen --with pytest pytest -q
+      - name: Publish to the Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: hosting/push-space.sh
+      - name: Wait until the new version is running
+        run: |
+          api=https://huggingface.co/api/spaces/yashpinjarkar10/Trading-Agent
+          want=$(curl -sf "$api" | jq -r .sha)
+          for _ in $(seq 40); do
+            now=$(curl -sf "$api/runtime" | jq -r '"\(.stage) \(.sha)"' || true)
+            echo "$now"
+            case "$now" in
+              "RUNNING $want") exec curl -sf --retry 5 --retry-all-errors https://yashpinjarkar10-trading-agent.hf.space/api/health ;;
+              *ERROR*) exit 1 ;;
+            esac
+            sleep 10
+          done
+          exit 1

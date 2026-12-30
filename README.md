@@ -49,7 +49,7 @@ Tests: `cd backend && uv run --with pytest pytest`
 The live site uses two free hosts: the website on Vercel and the backend in a Hugging Face Space.
 
 - **Website:** publishes by itself when `main` changes. `frontend/vercel.json` holds the backend's address.
-- **Backend:** run `HF_TOKEN=... hosting/push-space.sh` after a backend change is committed. The Space sleeps after 48 hours without visitors, so the next visit is slow.
+- **Backend:** `.github/workflows/deploy-backend.yml` tests and publishes it when backend code changes on `main`. It needs the repository secret `HF_TOKEN`. To publish by hand, run `HF_TOKEN=... hosting/push-space.sh`. The Space sleeps after 48 hours without visitors, so the next visit is slow.
 
 ### One container (simplest)
 
