@@ -54,7 +54,7 @@ def _load_quote(symbol: str) -> dict | None:
     }
 
 
-def _quote(text: str) -> dict:
+def latest_quote(text: str) -> dict:
     def fetch(symbol):
         return cache.get_or_set(f"quote:{symbol}", lambda: _load_quote(symbol), QUOTE_TTL)
 
@@ -97,7 +97,7 @@ async def search_symbols(q: str = Query(..., min_length=1, max_length=60)):
 
 @router.get("/quote/{ticker}")
 async def quote(ticker: str):
-    return await _answer(_quote, ticker[:60])
+    return await _answer(latest_quote, ticker[:60])
 
 
 @router.get("/history/{ticker}")

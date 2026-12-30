@@ -46,7 +46,10 @@ Tests: `cd backend && uv run --with pytest pytest`
 
 ## Put it online
 
-The live site uses two free hosts: the website on Vercel and the backend on Render. Both publish by themselves when `main` changes. On Render's free plan the backend sleeps when unused, so the first visit can be slow.
+The live site uses two free hosts: the website on Vercel and the backend in a Hugging Face Space.
+
+- **Website:** publishes by itself when `main` changes. `frontend/vercel.json` holds the backend's address.
+- **Backend:** run `HF_TOKEN=... hosting/push-space.sh` after a backend change is committed. The Space sleeps after 48 hours without visitors, so the next visit is slow.
 
 ### One container (simplest)
 

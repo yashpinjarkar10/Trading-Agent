@@ -86,3 +86,11 @@ def test_company_name_survives_yahoo_refusing_details(monkeypatch):
     monkeypatch.setattr(symbols.cache, "get_or_set", lambda key, producer, ttl: producer())
     facts = symbols.company("AAPL")
     assert facts["longName"] == "Apple Inc." and facts["marketCap"] == 5
+
+
+def test_price_questions_skip_the_analysts(monkeypatch):
+    from app.routes import quote
+    from app.tradingagents.tools import get_price
+
+    monkeypatch.setattr(quote, "latest_quote", lambda text: {"ticker": text, "price": 5.0})
+    assert '"price": 5.0' in get_price.invoke({"ticker": "AAPL"})

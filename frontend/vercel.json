@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "VITE_API_URL=https://yashpinjarkar10-trading-agent.hf.space npm run build"
+}

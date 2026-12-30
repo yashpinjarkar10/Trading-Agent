@@ -1,4 +1,5 @@
 import datetime
+import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextvars import copy_context
 from typing import Literal
@@ -85,6 +86,22 @@ def run_comprehensive_analysis(ticker: str, config: RunnableConfig) -> str:
         return report
     except Exception as e:
         return f"Could not analyze {ticker}: {explain(e)[1]}"
+
+
+@tool
+def get_price(ticker: str) -> str:
+    """
+    Look up the latest price, day range, 52-week range, volume and market value. Instant.
+
+    Args:
+        ticker: Stock ticker symbol or company name.
+    """
+    from app.routes.quote import latest_quote  # the routes import this module
+
+    try:
+        return json.dumps(latest_quote(ticker))
+    except Exception as exc:
+        return f"Could not get the price of {ticker}: {explain(exc)[1]}"
 
 
 @tool
@@ -190,6 +207,7 @@ def compare_stocks(
 
 
 CHAT_TOOLS = [
+    get_price,
     run_comprehensive_analysis,
     run_market_analysis,
     run_fundamentals_analysis,

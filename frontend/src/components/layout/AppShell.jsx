@@ -10,13 +10,28 @@ const NAV = [
 
 export default function AppShell({ current, onChange, children }) {
   const [offline, setOffline] = useState(false);
+  const [longOutage, setLongOutage] = useState(false);
 
   useEffect(() => {
     let live = true;
-    const check = () => healthAPI.check().then(() => live && setOffline(false), () => live && setOffline(true));
+    let timer;
+    let downSince = 0;
+    // Only while the tab is on screen, and rarely once it works, so an open tab
+    // doesn't keep a free server awake.
+    const check = async () => {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const ok = await healthAPI.check().then(() => true, () => false);
+      if (!live) return;
+      downSince = ok ? 0 : downSince || Date.now();
+      setOffline(!ok);
+      setLongOutage(!ok && Date.now() - downSince > 2 * 60_000);
+      clearTimeout(timer);
+      timer = setTimeout(check, ok ? 5 * 60_000 : 10_000);
+    };
     check();
-    const timer = setInterval(check, 30000);
-    return () => { live = false; clearInterval(timer); };
+    document.addEventListener('visibilitychange', check);
+    return () => { live = false; clearTimeout(timer); document.removeEventListener('visibilitychange', check); };
   }, []);
 
   return (
@@ -49,7 +64,11 @@ export default function AppShell({ current, onChange, children }) {
 
       {offline && (
         <p role="alert" className="shrink-0 bg-accent-gold px-4 lg:px-8 py-2 text-sm font-medium">
-          {import.meta.env.DEV ? 'The backend isn’t answering. Start it on port 8000, then reload this page.' : 'The server isn’t answering. It may be waking up; this clears by itself.'}
+          {import.meta.env.DEV
+            ? 'The backend isn’t answering. Start it on port 8000, then reload this page.'
+            : longOutage
+              ? 'The server is down right now, so prices and reports won’t load. Please come back later.'
+              : 'Connecting to the server. After a quiet period this can take a minute or two.'}
         </p>
       )}
 
