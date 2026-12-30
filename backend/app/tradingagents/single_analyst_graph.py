@@ -9,6 +9,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from app.config.settings import settings
 from app.cache import cache
 from app.usage import REPORT, spend
+from app.utils.errors import RETRY_WHEN_BUSY
 
 from app.tradingagents.agents.analysts.market_analyst import create_market_analyst
 from app.tradingagents.agents.analysts.fundamentals_analyst import create_fundamentals_analyst
@@ -76,7 +77,7 @@ def _write_report(ticker: str, analyst_type: str) -> str:
     
     # Build graph
     workflow = StateGraph(AgentState)
-    workflow.add_node("analyst", analyst_node)
+    workflow.add_node("analyst", analyst_node, retry_policy=RETRY_WHEN_BUSY)
     workflow.add_node("tools", tool_node)
     
     workflow.add_edge(START, "analyst")

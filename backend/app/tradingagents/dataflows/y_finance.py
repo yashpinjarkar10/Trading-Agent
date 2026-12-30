@@ -3,6 +3,7 @@ from datetime import datetime
 from dateutil.relativedelta import relativedelta
 import pandas as pd
 import yfinance as yf
+from app.prices import daily
 from app.symbols import company
 
 from .stockstats_utils import yf_retry, load_ohlcv, filter_financials_by_date
@@ -16,13 +17,10 @@ def get_YFin_data_online(
     datetime.strptime(start_date, "%Y-%m-%d")
     datetime.strptime(end_date, "%Y-%m-%d")
 
-    # Create ticker object
-    ticker = yf.Ticker(symbol.upper())
-
     # Fetch historical data for the specified date range
     # Yahoo leaves the end date out, so ask for one more day to include it.
     day_after = (datetime.strptime(end_date, "%Y-%m-%d") + relativedelta(days=1)).strftime("%Y-%m-%d")
-    data = yf_retry(lambda: ticker.history(start=start_date, end=day_after))
+    data = yf_retry(lambda: daily(symbol.upper(), start=start_date, end=day_after))
 
     # Check if data is empty
     if data.empty:
@@ -45,7 +43,7 @@ def get_YFin_data_online(
 
     # Add header information
     header = f"# Stock data for {symbol.upper()} from {start_date} to {end_date}\n"
-    header += f"# Currency: {(ticker.history_metadata or {}).get('currency', 'unknown')}\n"
+    header += f"# Currency: {company(symbol.upper()).get('currency') or 'unknown'}\n"
     header += f"# Total records: {len(data)}\n"
     header += f"# Data retrieved on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
 

@@ -2,7 +2,6 @@ import time
 import logging
 
 import pandas as pd
-import yfinance as yf
 from yfinance.exceptions import YFRateLimitError
 from stockstats import wrap
 from typing import Annotated
@@ -10,6 +9,7 @@ import os
 import uuid
 
 from app.config.settings import settings
+from app.prices import daily
 from .config import get_config
 from .utils import safe_ticker_component
 
@@ -78,17 +78,11 @@ def load_ohlcv(symbol: str, curr_date: str) -> pd.DataFrame:
     if os.path.exists(data_file) and time.time() - os.path.getmtime(data_file) < settings.CACHE_TTL_OHLCV:
         data = pd.read_csv(data_file, on_bad_lines="skip", encoding="utf-8")
     else:
-        data = yf_retry(lambda: yf.download(
-            symbol,
-            start=start_str,
-            end=end_str,
-            multi_level_index=False,
-            progress=False,
-            auto_adjust=True,
-        ))
+        data = yf_retry(lambda: daily(symbol, start=start_str, end=end_str))
         if data is None or data.empty:
             raise RuntimeError(f"Yahoo Finance returned no prices for {symbol}")
-        data = data.reset_index()
+        data.index = data.index.tz_localize(None)
+        data = data[["Open", "High", "Low", "Close", "Volume"]].reset_index()
         # Written aside then swapped in, so a parallel run never reads half a file.
         partial = f"{data_file}.{uuid.uuid4().hex}"
         data.to_csv(partial, index=False, encoding="utf-8")

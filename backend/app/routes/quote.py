@@ -3,10 +3,10 @@ import asyncio
 import logging
 import math
 
-import yfinance as yf
 from fastapi import APIRouter, HTTPException, Query
 
 from app.cache import cache
+from app.prices import daily
 from app.symbols import SymbolNotFound, clean, company, resolve, search
 
 logger = logging.getLogger(__name__)
@@ -25,13 +25,8 @@ def _num(value):
     return value if math.isfinite(value) else None
 
 
-def _prices(symbol: str, period: str):
-    # Yahoo sends a row of blanks for a day that hasn't traded yet.
-    return yf.Ticker(symbol).history(period=period).dropna(subset=["Close"])
-
-
 def _load_quote(symbol: str) -> dict | None:
-    days = _prices(symbol, "1y")
+    days = daily(symbol, period="1y")
     if days.empty:
         return None
     info = company(symbol)
@@ -66,7 +61,7 @@ def latest_quote(text: str) -> dict:
 
 def _history(text: str) -> list[dict]:
     def load():
-        days = _prices(clean(text), "2y")
+        days = daily(clean(text), period="2y")
         return [
             {"time": day.date().isoformat(), "open": _num(row.Open), "high": _num(row.High),
              "low": _num(row.Low), "close": _num(row.Close)}

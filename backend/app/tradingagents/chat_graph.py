@@ -18,6 +18,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.config.settings import settings
 from app.tradingagents.tools import CHAT_TOOLS
+from app.utils.errors import RETRY_WHEN_BUSY
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +133,7 @@ def create_chat_graph(checkpointer):
         return {"messages": [response]}
 
     builder = StateGraph(State)
-    builder.add_node("tool_calling_llm", tool_calling_llm)
+    builder.add_node("tool_calling_llm", tool_calling_llm, retry_policy=RETRY_WHEN_BUSY)
     builder.add_node("tools", ToolNode(CHAT_TOOLS))
 
     # Graph routing edges

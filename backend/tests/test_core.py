@@ -94,3 +94,53 @@ def test_price_questions_skip_the_analysts(monkeypatch):
 
     monkeypatch.setattr(quote, "latest_quote", lambda text: {"ticker": text, "price": 5.0})
     assert '"price": 5.0' in get_price.invoke({"ticker": "AAPL"})
+
+
+def test_a_blank_newest_day_is_filled_from_the_live_price(monkeypatch):
+    import pandas as pd
+
+    from app import prices
+
+    dates = pd.DatetimeIndex(["2026-12-29", "2026-12-30"], tz="Asia/Kolkata", name="Date")
+    table = pd.DataFrame({c: [1221.0, None] for c in ["Open", "High", "Low", "Close", "Volume"]}, index=dates)
+
+    class Ticker:
+        history_metadata = {"regularMarketPrice": 1220.7, "regularMarketTime": pd.Timestamp("2026-12-30 15:40", tz="Asia/Kolkata")}
+
+        def __init__(self, symbol):
+            pass
+
+        def history(self, interval="1d", **span):
+            return table if interval == "1d" else table.iloc[:0]
+
+    monkeypatch.setattr(prices.yf, "Ticker", Ticker)
+    assert list(prices.daily("X", period="5d")["Close"]) == [1221.0, 1220.7]
+    # A report written for an earlier day must not see the newer price.
+    assert list(prices.daily("X", start="2026-12-01", end="2026-12-30")["Close"]) == [1221.0]
+
+
+def test_chat_tries_again_when_gemini_is_busy(monkeypatch):
+    from langchain_core.runnables import RunnableLambda
+    from langgraph.checkpoint.memory import MemorySaver
+
+    from app.tradingagents import chat_graph
+
+    tries = []
+
+    def answer(messages):
+        tries.append(1)
+        if len(tries) < 3:
+            raise RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand.")
+        return AIMessage("ok")
+
+    class Gemini:
+        def __init__(self, **kwargs):
+            pass
+
+        def bind_tools(self, tools):
+            return RunnableLambda(answer)
+
+    monkeypatch.setattr(chat_graph, "ChatGoogleGenerativeAI", Gemini)
+    graph = chat_graph.create_chat_graph(MemorySaver())
+    result = graph.invoke({"messages": [HumanMessage("hi")]}, {"configurable": {"thread_id": "t"}})
+    assert result["messages"][-1].content == "ok" and len(tries) == 3
