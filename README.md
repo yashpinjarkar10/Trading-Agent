@@ -8,10 +8,11 @@ Built with FastAPI, LangGraph, Google Gemini and React. The AI can be wrong, and
 
 ## What it does
 
-- **Stock:** click the name to search by company or symbol, with price, chart and a chat that knows which stock you are looking at.
-- **Reports:** market, fundamentals, news and sentiment reports, one analyst each.
+- **Markets:** click the name to search by company or symbol, with price, chart and a chat that knows which stock you are looking at.
+- **Research:** four analysts (chart, financials, news, sentiment) each write a report and can say buy, hold or sell.
 - **Full team:** ask the chat for the full team's view. Four analysts report, a bull and a bear argue, a risk panel reviews, and a portfolio manager decides.
 - **World events:** earthquakes, disasters, economic releases and headlines on a map.
+- **Battle:** trade a hidden chart against an AI on the same candles, and get ranked against everyone else who has played. The market and dates are revealed at the end. You trade in a full terminal (drawing tools, 1,800+ indicators, candle-by-candle replay with Space) while the AI works in the corner; click it to see its whole desk. Six simple chart checks vote on every candle and decide its trades.
 
 ## How the full team decides
 
@@ -69,7 +70,7 @@ On a host such as Render, choose Docker, leave the root directory empty and set 
 
 ### Good to know
 
-- Chats, world events and daily limits live in SQLite files in `backend/data`. Without a persistent disk the site still works, but these start empty after each restart or deploy.
+- Chats, world events, daily limits and Battle players and battles live in SQLite files in `backend/data`. Without a persistent disk the site still works, but these start empty after each restart or deploy.
 - Run one copy of the server. The cache and the live progress are kept in its memory.
 
 ## Settings
@@ -99,6 +100,7 @@ A chat question costs 1 unit, a new report 3 and the full team 15. Reports are r
 | POST | `/api/analysis/{market,fundamentals,news,sentiment}` | One analyst's report |
 | POST | `/api/chat` | Chat, streamed as server-sent events |
 | GET | `/api/events` | World events |
+| GET, POST | `/api/arena/…` | Battle: players, battles, leaderboard |
 | GET | `/api/health` | Health check |
 
 ## Where things are
@@ -109,7 +111,9 @@ backend/app/usage.py            daily limits
 backend/app/routes/             API
 backend/app/tradingagents/      analysts, debate and chat
 backend/app/events/             world events store
-frontend/src/pages/             Reports and World events
+backend/app/arena/              Battle: rules, AI player, prices, ratings
+frontend/src/components/terminal/  Battle: the trading screen and the AI's desk
+frontend/src/pages/             Research and World events
 frontend/src/components/        chart, chat, search, map
 ```
 

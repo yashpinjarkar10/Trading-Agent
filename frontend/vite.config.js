@@ -18,6 +18,8 @@ export default defineConfig({
     }
   },
   optimizeDeps: {
+    // Its 1,800 indicators load one by one; bundling them up front would defeat that.
+    exclude: ['lightweight-charts-indicators'],
     esbuildOptions: {
       target: 'esnext',
     },

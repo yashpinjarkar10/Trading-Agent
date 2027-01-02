@@ -231,5 +231,8 @@ frontend/.env
 # World events database (rebuilt by the server)
 backend/data/events.sqlite*
 backend/data/usage.sqlite*
+backend/data/arena.sqlite*
 backend/data/local/
+# Written by frontend/scripts/indicators.mjs
+frontend/public/indicators/
 backend/static/

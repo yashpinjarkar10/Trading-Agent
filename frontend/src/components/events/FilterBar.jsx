@@ -10,12 +10,12 @@ const TIME_RANGES = [
 
 export const DEFAULT_FILTERS = {
   categories: CATEGORIES.map((c) => c.id),
-  minSeverity: 1,
+  minSeverity: 4, // 3 is the disaster feed's lowest alert, and more than half of everything
   minMarketImpact: 1,
   timeRangeId: '7d',
 };
 
-const LS_KEY = 'tradingagent.eventFilters.v2';
+const LS_KEY = 'tradingagent.eventFilters.v3';
 
 export function loadFilters() {
   try {
@@ -39,17 +39,17 @@ export default function FilterBar({ filters, onChange }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm max-sm:flex-nowrap max-sm:gap-x-4 max-sm:overflow-x-auto max-sm:-mx-4 max-sm:px-4 max-sm:-my-1 max-sm:py-1 max-sm:[&>*]:shrink-0">
       <div role="group" aria-label="Time range" className="flex border border-border-strong divide-x divide-border-strong">
         {TIME_RANGES.map((t) => (
           <button key={t.id} aria-pressed={filters.timeRangeId === t.id} onClick={() => onChange({ ...filters, timeRangeId: t.id })}
-            className={cn('h-8 px-3 focus-ring', filters.timeRangeId === t.id ? 'bg-accent text-white font-medium' : 'hover:bg-bg-subtle')}>
+            className={cn('h-8 px-3 focus-ring', filters.timeRangeId === t.id ? 'bg-accent-fill text-white font-medium' : 'hover:bg-bg-subtle')}>
             {t.label}
           </button>
         ))}
       </div>
 
-      <div role="group" aria-label="Categories" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label="Categories" className="flex sm:flex-wrap gap-1.5">
         <button aria-pressed={all} onClick={() => onChange({ ...filters, categories: DEFAULT_FILTERS.categories })}
           className={cn('h-8 px-2.5 border focus-ring', all ? 'border-text-primary font-medium' : 'hover:bg-bg-subtle')}>All</button>
         {CATEGORIES.map((c) => {
@@ -63,19 +63,19 @@ export default function FilterBar({ filters, onChange }) {
         })}
       </div>
 
-      <Minimum label="Severity" value={filters.minSeverity} onChange={(v) => onChange({ ...filters, minSeverity: v })} />
+      <Minimum label="Severity" from={4} value={filters.minSeverity} onChange={(v) => onChange({ ...filters, minSeverity: v })} />
       <Minimum label="Market impact" value={filters.minMarketImpact} onChange={(v) => onChange({ ...filters, minMarketImpact: v })} />
     </div>
   );
 }
 
-function Minimum({ label, value, onChange }) {
+function Minimum({ label, from = 3, value, onChange }) {
   return (
     <label className="flex items-center gap-2">
       {label}
-      <select value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-8 px-2 border border-border-strong bg-white focus-ring">
+      <select value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-8 px-2 text-base lg:text-sm border border-border-strong bg-bg-elevated focus-ring">
         <option value={1}>Any</option>
-        {[3, 5, 7, 9].map((n) => <option key={n} value={n}>{n} or more</option>)}
+        {[from, 5, 7, 9].map((n) => <option key={n} value={n}>{n} or more</option>)}
       </select>
     </label>
   );

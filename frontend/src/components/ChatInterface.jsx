@@ -115,7 +115,7 @@ export default function ChatInterface({ symbol }) {
           onChange={(e) => setInput(e.target.value)}
           aria-label="Your question"
           placeholder={`Ask about ${shortSymbol(symbol)} or any stock`}
-          className="flex-1 min-w-0 h-11 rounded border border-border-strong bg-white px-3.5 text-[15px] placeholder:text-text-muted focus-ring"
+          className="flex-1 min-w-0 h-11 rounded border border-border-strong bg-bg px-3.5 text-base lg:text-[15px] placeholder:text-text-muted focus-ring"
         />
         {loading ? (
           <Button type="button" variant="secondary" onClick={stop} className="h-11 w-11 px-0" aria-label="Stop"><Square className="w-4 h-4" /></Button>
@@ -129,10 +129,10 @@ export default function ChatInterface({ symbol }) {
 
 function Message({ role, content }) {
   if (role === 'user') {
-    return <p className="ml-8 w-fit max-w-[85%] ml-auto rounded-lg rounded-br-none bg-accent text-white px-3.5 py-2 text-[15px] whitespace-pre-wrap">{content}</p>;
+    return <p className="ml-8 w-fit max-w-[85%] ml-auto rounded-lg rounded-br-none bg-accent-fill text-white px-3.5 py-2 text-[15px] whitespace-pre-wrap">{content}</p>;
   }
   if (role === 'error') {
     return <p role="alert" className="border-l-4 border-accent-gold pl-3 text-[15px] break-words">{content}</p>;
   }
-  return <Markdown text={content} className="text-[15px] leading-relaxed text-text-secondary" />;
+  return <Markdown text={content} className="text-[15px] leading-relaxed text-text-secondary border-l-2 border-accent-gold pl-3.5" />;
 }

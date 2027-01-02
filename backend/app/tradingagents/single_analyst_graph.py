@@ -1,3 +1,4 @@
+import logging
 import re
 from datetime import datetime
 from langchain_core.messages import HumanMessage
@@ -28,7 +29,18 @@ from app.tradingagents.agents.utils.agent_utils import (
     get_insider_transactions
 )
 
+logger = logging.getLogger(__name__)
+
 REPORT_TTL = 1800
+
+# The shared prompts only ask for a call if an analyst happens to have one.
+ASK_FOR_CALL = (
+    "Once you have the data, write your report. Its first line must be your own call, based only on "
+    "what you read, in exactly this form with one of the three words: "
+    "FINAL TRANSACTION PROPOSAL: **BUY** or **HOLD** or **SELL**. "
+    "Always make a call. If the evidence is mixed or thin, choose HOLD and say why."
+)
+CALL = re.compile(r"[*_#> \t]*FINAL TRANSACTION PROPOSAL[:*_ \t]*((?:BUY|HOLD|SELL)\b(?:[^\w\n]+(?:or[^\w\n]+)?(?:BUY|HOLD|SELL)\b)*)?[*_. \t]*", re.I)
 
 
 def run_single_analyst(ticker: str, analyst_type: str, fresh: bool = False) -> str:
@@ -95,7 +107,7 @@ def _write_report(ticker: str, analyst_type: str) -> str:
     
     today = datetime.now().strftime("%Y-%m-%d")
     initial_state = {
-        "messages": [HumanMessage(content=ticker)],
+        "messages": [HumanMessage(content=f"{ticker}\n\n{ASK_FOR_CALL}")],
         "company_of_interest": ticker,
         "trade_date": today,
         "asset_type": "crypto" if ticker.endswith("-USD") else "stock",
@@ -111,6 +123,24 @@ def _write_report(ticker: str, analyst_type: str) -> str:
     report = (result.get(report_key) or "").strip()
     if not report:
         raise RuntimeError(f"The {analyst_type} analyst returned an empty report for {ticker}")
-    # The shared prompt makes analysts open with a trade call meant for the full
-    # team. One analyst alone shouldn't be handing out buy or sell.
-    return re.sub(r"(?m)^.*FINAL TRANSACTION PROPOSAL.*$\n*", "", report).strip()
+    return with_call(report, lambda question: llm.invoke(question).text)
+
+
+def with_call(report: str, ask) -> str:
+    """The report with exactly one buy, hold or sell line, at the top. `ask` puts
+    a question to the model, and is only used when the report has no clear call."""
+    words = [(m.group(1) or "").upper() for m in CALL.finditer(report)]
+    call = next((w for w in words if w in {"BUY", "HOLD", "SELL"}), None)
+    body = CALL.sub("", report).strip()
+    if call is None:
+        try:
+            answer = ask(
+                "Based only on this report, would its writer buy, hold or sell? If it is mixed, say HOLD. "
+                f"Answer with one word: BUY, HOLD or SELL.\n\n{body}"
+            )
+            found = set(re.findall(r"\b(BUY|HOLD|SELL)\b", answer.upper()))
+            call = found.pop() if len(found) == 1 else None
+        except Exception:
+            # A finished report is worth keeping even when this question fails.
+            logger.warning("Could not get a call for a finished report", exc_info=True)
+    return f"FINAL TRANSACTION PROPOSAL: **{call}**\n\n{body}" if call else body

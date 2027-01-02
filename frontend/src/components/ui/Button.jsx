@@ -2,7 +2,7 @@ import { forwardRef } from 'react';
 import { cn } from '../../utils/cn';
 
 const variants = {
-  primary: 'bg-accent text-white font-semibold hover:bg-bg-deep',
+  primary: 'bg-accent-fill text-white font-semibold hover:bg-accent-press',
   secondary: 'border border-border-strong text-text-primary hover:bg-bg-subtle',
   ghost: 'text-text-secondary hover:text-text-primary hover:bg-bg-subtle',
 };

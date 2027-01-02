@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # World events: SQLite file, created on first start
     EVENTS_DB_PATH: str = "data/events.sqlite"
 
+    # Battle: players, battles and ratings. Needs a disk that survives restarts
+    ARENA_DB_PATH: str = "data/arena.sqlite"
+
+    # Sign in with Google. Empty: everyone plays as a guest
+    GOOGLE_CLIENT_ID: str = ""
+
     # Daily AI allowance (see app/usage.py for what things cost)
     USAGE_DB_PATH: str = "data/usage.sqlite"
     VISITOR_DAILY_UNITS: int = 40

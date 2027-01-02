@@ -13,13 +13,13 @@ export default function EventBox({ event, onClose }) {
   ].filter(([, value]) => value);
 
   return (
-    <div role="dialog" aria-label={event.title} className="w-[300px] bg-white border border-border-strong font-sans text-sm text-text-primary">
+    <div role="dialog" aria-label={event.title} className="w-[300px] bg-bg-elevated border border-border-strong font-sans text-sm text-text-primary">
       <div className="flex items-center justify-between pl-3 border-b">
         <span className="flex items-center gap-2 font-medium">
           <span className="w-2.5 h-2.5" style={{ background: CATEGORY_COLOR[event.category] }} />
           {CATEGORY_LABEL[event.category] || event.category}
         </span>
-        <button onClick={onClose} aria-label="Close" className="w-9 h-9 grid place-items-center hover:bg-bg-subtle focus-ring"><X className="w-4 h-4" /></button>
+        <button onClick={onClose} aria-label="Close" className="w-9 h-9 grid place-items-center hover:bg-accent-soft focus-ring"><X className="w-4 h-4" /></button>
       </div>
       <div className="p-3 max-h-[230px] overflow-y-auto">
         <h3 className="text-base font-bold leading-snug">{event.title}</h3>
@@ -40,7 +40,7 @@ export default function EventBox({ event, onClose }) {
         )}
       </div>
       {event.source_url && (
-        <a href={event.source_url} target="_blank" rel="noopener noreferrer" className="block border-t px-3 py-2 font-medium text-accent hover:bg-bg-subtle focus-ring">
+        <a href={event.source_url} target="_blank" rel="noopener noreferrer" className="block border-t px-3 py-2 font-medium text-accent hover:bg-accent-soft focus-ring">
           Read more on {SOURCE[event.source] || event.source}
         </a>
       )}

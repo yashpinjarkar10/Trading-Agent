@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { eventsAPI } from '../services/events';
 import EventMap from '../components/events/EventMap';
-import FilterBar, { loadFilters } from '../components/events/FilterBar';
-import RecentList from '../components/events/RecentList';
+import FilterBar, { DEFAULT_FILTERS, loadFilters } from '../components/events/FilterBar';
+import RecentList, { RecentListSkeleton } from '../components/events/RecentList';
+import Retry from '../components/ui/Retry';
 
 const HOURS = { '24h': 24, '7d': 24 * 7, '30d': 24 * 30 };
 const NONE = [];
@@ -20,7 +21,7 @@ export default function EventsPage() {
     limit: 2000,
   }), [filters]);
 
-  const { data, error, isLoading } = useQuery({
+  const { data, error, isLoading, refetch } = useQuery({
     queryKey: ['events', apiFilters],
     queryFn: () => eventsAPI.list(apiFilters),
     placeholderData: keepPreviousData,
@@ -38,13 +39,15 @@ export default function EventsPage() {
         <div className="flex flex-wrap items-baseline gap-x-4 mb-3">
           <h1 className="text-2xl font-bold">World events</h1>
           <p className="text-text-secondary">
-            {error ? 'Events couldn’t be loaded. Check that the backend is running.' : isLoading ? 'Loading events' : `${events.length} events that could move prices. Pick one to see it on the map.`}
+            {error ? <>Events couldn’t be loaded. <Retry onClick={refetch} /></>
+              : isLoading ? 'Loading events'
+                : <>{events.length} events that could move prices.{filters.minSeverity === DEFAULT_FILTERS.minSeverity && <> Minor ones are hidden. <button type="button" onClick={() => setFilters({ ...filters, minSeverity: 1 })} className="text-accent underline underline-offset-4 focus-ring rounded">Show them</button></>}</>}
           </p>
         </div>
         <FilterBar filters={filters} onChange={setFilters} />
       </div>
       <div className="flex-1 min-h-0 flex flex-col-reverse lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-        <div className="h-[420px] lg:h-auto min-h-0 lg:border-r">{!isLoading && <RecentList events={events} selectedId={selectedId} onSelect={select} />}</div>
+        <div className="h-[420px] lg:h-auto min-h-0 lg:border-r">{data ? <RecentList events={events} selectedId={selectedId} onSelect={select} /> : isLoading && <RecentListSkeleton />}</div>
         <div className="h-[460px] lg:h-auto border-b lg:border-b-0"><EventMap events={events} selected={selected} onSelect={select} /></div>
       </div>
     </div>

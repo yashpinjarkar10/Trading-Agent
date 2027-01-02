@@ -26,6 +26,9 @@ langchain-core>=1
 langchain-google-genai>=4
 google-genai
 
+# Checks Google sign-ins
+google-auth>=2.40
+
 # Sentiment analysis (Bug #3 — finance-tuned VADER overlay)
 vaderSentiment
 

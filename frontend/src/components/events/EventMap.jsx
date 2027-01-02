@@ -13,7 +13,7 @@ const EVENT_ZOOM = 5;
 const EMPTY = { type: 'FeatureCollection', features: [] };
 // Natural Earth leaves disputed Abyei (Sudan/South Sudan) empty; without this it looks like a lake.
 const ABYEI = { type: 'Polygon', coordinates: [[[27.7, 9.1], [29.1, 9.1], [29.1, 10.4], [27.7, 10.4], [27.7, 9.1]]] };
-const COLOR = ['match', ['get', 'category'], ...Object.entries(CATEGORY_COLOR).flat(), '#66707f'];
+const COLOR = ['match', ['get', 'category'], ...Object.entries(CATEGORY_COLOR).flat(), '#9aa5b1'];
 const FONT = ['Schibsted Grotesk'];
 
 const toGeoJSON = (events) => ({
@@ -33,8 +33,8 @@ const label = (color, size, halo) => ({
 });
 
 function mapStyle() {
-  const country = label('#6d5a66', ['interpolate', ['linear'], ['zoom'], 1, 10, 5, 15], '#ffffff');
-  const city = label('#54434e', 12, '#ffffff');
+  const country = label('#b8b8b8', ['interpolate', ['linear'], ['zoom'], 1, 10, 5, 15], '#141414');
+  const city = label('#dbdbdb', 12, '#141414');
   const bySeverity = (small, large) => ['interpolate', ['linear'], ['get', 'severity'], 1, small, 10, large];
   const size = ['interpolate', ['linear'], ['zoom'], 1, bySeverity(2.5, 9), 6, bySeverity(6, 16)];
   return {
@@ -48,16 +48,16 @@ function mapStyle() {
       selected: { type: 'geojson', data: EMPTY },
     },
     layers: [
-      { id: 'sea', type: 'background', paint: { 'background-color': '#dfe6ec' } },
-      { id: 'abyei', type: 'fill', source: 'abyei', paint: { 'fill-color': '#fbf9fa' } },
-      { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': '#fbf9fa' } },
-      { id: 'borders', type: 'line', source: 'countries', layout: { 'line-join': 'round' }, paint: { 'line-color': '#b9a9b3', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.4] } },
-      { id: 'city-dots', type: 'circle', source: 'cities', minzoom: 3.6, paint: { 'circle-radius': 2, 'circle-color': '#7a6773' } },
+      { id: 'sea', type: 'background', paint: { 'background-color': '#0b0e12' } },
+      { id: 'abyei', type: 'fill', source: 'abyei', paint: { 'fill-color': '#262626' } },
+      { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': '#262626' } },
+      { id: 'borders', type: 'line', source: 'countries', layout: { 'line-join': 'round' }, paint: { 'line-color': '#565656', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.4] } },
+      { id: 'city-dots', type: 'circle', source: 'cities', minzoom: 3.6, paint: { 'circle-radius': 2, 'circle-color': '#9a9a9a' } },
       { id: 'city-names', type: 'symbol', source: 'cities', minzoom: 3.6, paint: city.paint, layout: { ...city.layout, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': [0, 0.35], 'symbol-sort-key': ['get', 'scalerank'] } },
       { id: 'country-names', type: 'symbol', source: 'names', paint: country.paint, layout: { ...country.layout, 'text-field': ['get', 'name'], 'symbol-sort-key': ['get', 'rank'] } },
       // Every event is its own dot: bigger means more severe, and severe ones sit on top.
-      { id: 'dots', type: 'circle', source: 'events', layout: { 'circle-sort-key': ['get', 'severity'] }, paint: { 'circle-color': COLOR, 'circle-radius': size, 'circle-opacity': 0.8, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 1, 0.75, 5, 1.5], 'circle-stroke-color': '#ffffff' } },
-      { id: 'selected-ring', type: 'circle', source: 'selected', paint: { 'circle-color': COLOR, 'circle-radius': 9, 'circle-stroke-width': 3, 'circle-stroke-color': '#f3b63f' } },
+      { id: 'dots', type: 'circle', source: 'events', layout: { 'circle-sort-key': ['get', 'severity'] }, paint: { 'circle-color': COLOR, 'circle-radius': size, 'circle-opacity': 0.8, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 1, 0.75, 5, 1.5], 'circle-stroke-color': '#0b0e12' } },
+      { id: 'selected-ring', type: 'circle', source: 'selected', paint: { 'circle-color': COLOR, 'circle-radius': 9, 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' } },
     ],
   };
 }
@@ -150,7 +150,7 @@ export default function EventMap({ events, selected, onSelect }) {
   return (
     <div className="relative w-full h-full">
       <div ref={holder} className="w-full h-full" aria-label="World map of events" />
-      <button onClick={showWorld} className="absolute top-2.5 left-2.5 h-9 px-3 bg-white border border-border-strong text-sm font-medium hover:bg-bg-subtle focus-ring">
+      <button onClick={showWorld} className="absolute top-2.5 left-2.5 h-9 px-3 bg-bg-elevated border border-border-strong text-sm font-medium hover:bg-accent-soft focus-ring">
         Whole world
       </button>
       {box && selected && createPortal(<EventBox event={selected} onClose={() => onSelect(null)} />, box)}

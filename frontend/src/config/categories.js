@@ -1,14 +1,14 @@
-// Dark enough to read as dots on the light map and as swatches on white.
+// Bright enough to read as dots on the dark map and as swatches on the page.
 export const CATEGORIES = [
-  { id: 'conflict', label: 'Conflict', color: '#c62828' },
-  { id: 'protest', label: 'Protest', color: '#e07b00' },
-  { id: 'politics', label: 'Politics', color: '#6a3fc4' },
-  { id: 'disaster_nat', label: 'Natural disaster', color: '#0c86a3' },
-  { id: 'disaster_hum', label: 'Humanitarian', color: '#a0662a' },
-  { id: 'economy', label: 'Economy', color: '#0a7a4c' },
-  { id: 'health', label: 'Health', color: '#d0337f' },
-  { id: 'discovery', label: 'Discovery', color: '#2b5fd9' },
-  { id: 'other', label: 'Other', color: '#66707f' },
+  { id: 'conflict', label: 'Conflict', color: '#f0625a' },
+  { id: 'protest', label: 'Protest', color: '#f5943a' },
+  { id: 'politics', label: 'Politics', color: '#a78bfa' },
+  { id: 'disaster_nat', label: 'Natural disaster', color: '#38bcd8' },
+  { id: 'disaster_hum', label: 'Humanitarian', color: '#d9c15c' },
+  { id: 'economy', label: 'Economy', color: '#4cc38a' },
+  { id: 'health', label: 'Health', color: '#f472b6' },
+  { id: 'discovery', label: 'Discovery', color: '#6b9bff' },
+  { id: 'other', label: 'Other', color: '#9aa5b1' },
 ];
 
 export const CATEGORY_COLOR = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.color]));

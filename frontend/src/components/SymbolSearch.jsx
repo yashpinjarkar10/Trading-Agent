@@ -98,7 +98,7 @@ export default function SymbolSearch({ name, onSelect }) {
 
   return (
     <div className="relative w-fit max-w-full text-2xl sm:text-[28px] leading-tight font-bold">
-      <div className={cn('relative -ml-2 max-w-[calc(100%+0.5rem)] rounded border-2 flex items-center', open ? 'w-[min(26rem,calc(100vw-2rem))] border-accent bg-white' : 'border-transparent hover:bg-accent-soft')}>
+      <div className={cn('relative -ml-2 max-w-[calc(100%+0.5rem)] rounded border-2 flex items-center', open ? 'w-[min(26rem,calc(100vw-2rem))] border-accent bg-bg' : 'border-transparent hover:bg-accent-soft')}>
         {/* Sizes the box to the name; the input lies on top of it. */}
         <span aria-hidden="true" className="invisible whitespace-pre truncate pl-1.5 pr-10 py-0.5">{name}</span>
         <input
@@ -124,7 +124,7 @@ export default function SymbolSearch({ name, onSelect }) {
 
       {open && (
         // Keeping the mouse press from blurring the input lets the click land.
-        <div onMouseDown={(e) => e.preventDefault()} className="absolute -left-2 top-full mt-1 w-[calc(100vw-1rem)] sm:w-[30rem] z-50 text-base leading-normal font-normal bg-white text-text-primary border border-border-strong rounded shadow-lg overflow-hidden">
+        <div onMouseDown={(e) => e.preventDefault()} className="absolute -left-2 top-full mt-1 w-[calc(100vw-1rem)] sm:w-[30rem] z-50 text-base leading-normal font-normal bg-bg-elevated text-text-primary border border-border-strong rounded shadow-lg overflow-hidden">
           {!typed && <p className="px-4 pt-3 pb-1 text-sm text-text-muted">{recent.length ? 'Recent and popular' : 'Popular'}</p>}
           <ul id={listId} ref={listRef} role="listbox" aria-label="Stocks" className={cn('max-h-[60vh] overflow-y-auto', typed && !settled && 'opacity-60')}>
             {items.map((item, i) => (

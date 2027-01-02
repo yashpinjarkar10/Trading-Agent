@@ -37,18 +37,18 @@ export default function ChartView({ symbol, height = '100%' }) {
         symbol: listing,
         interval: 'D',
         timezone: 'exchange',
-        theme: 'light',
+        theme: 'dark',
         style: '1',
         locale: 'en',
-        toolbar_bg: '#ffffff',
+        toolbar_bg: '#0f0f0f',
         enable_publishing: false,
         allow_symbol_change: false,
         container_id: containerId,
         studies: ['MASimple@tv-basicstudies', 'RSI@tv-basicstudies'],
         hide_side_toolbar: true,
         save_image: false,
-        backgroundColor: '#ffffff',
-        gridColor: '#f3edf1',
+        backgroundColor: '#0f0f0f',
+        gridColor: '#1f1f1f',
       });
     });
     return () => { cancelled = true; };

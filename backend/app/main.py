@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
+from app.arena.routes import router as arena_router
 from app.config.settings import settings
 from app.events.routes import router as events_router
 from app.events.store import keep_fresh
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     application.include_router(analysis.router)
     application.include_router(quote.router)
     application.include_router(events_router)
+    application.include_router(arena_router)
 
     # In production the backend also serves the built website, so one container
     # is the whole product.

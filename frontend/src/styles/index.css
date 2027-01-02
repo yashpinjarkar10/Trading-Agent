@@ -3,15 +3,23 @@
 @tailwind utilities;
 
 @layer base {
-  html { color-scheme: light; }
+  /* Battle's colours on every page: blue is you, amber is the AI, green and red are prices. */
+  :root {
+    color-scheme: dark;
+    --bg: 15 15 15; --bg-elevated: 28 28 28; --bg-subtle: 23 23 23;
+    --border: 51 51 51; --border-strong: 112 112 112;
+    --text: 219 219 219; --text-secondary: 184 184 184; --text-muted: 154 154 154;
+    --accent: 91 140 255; --accent-fill: 41 98 255; --accent-press: 30 83 229; --accent-soft: 46 46 46; --accent-gold: 255 176 74;
+    --up: 34 171 148; --down: 247 82 95;
+  }
   body { @apply bg-bg text-text-primary font-sans antialiased; }
   * { @apply border-border; }
-  ::selection { background: #f3b63f; color: #20131c; }
+  ::selection { background: #2962ff; color: #fff; }
 }
 
 @layer components {
   .focus-ring {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2;
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg;
   }
   .chip {
     @apply inline-flex items-center px-2 py-0.5 rounded text-xs bg-bg-subtle text-text-secondary;
@@ -34,7 +42,7 @@
 .prose-report ul { list-style: disc; padding-left: 1.3em; }
 .prose-report ol { list-style: decimal; padding-left: 1.5em; }
 .prose-report li { margin: 0.35em 0; }
-.prose-report li::marker { color: #7a2360; }
+.prose-report li::marker { @apply text-accent; font-variant-numeric: normal; }
 .prose-report a { @apply text-accent underline underline-offset-2; }
 .prose-report blockquote { @apply border-l-4 border-accent-gold pl-3; margin: 1em 0; }
 .prose-report hr { @apply border-t my-6; }
@@ -52,12 +60,86 @@
 .prose-report th { @apply text-left font-semibold bg-bg-subtle; }
 .prose-report th, .prose-report td { @apply border-b align-top; padding: 0.55em 0.9em 0.55em 0.6em; min-width: 6.5em; }
 
+/* Research page */
+.report-body h3 { font-size: 1.3em; margin: 2em 0 0.5em; scroll-margin-top: 2rem; }
+.report-key table { display: table; width: 100%; margin: 0; font-size: 15px; }
+.report-key th { background: none; @apply text-text-muted font-normal; }
+.report-key th, .report-key td { padding: 0.7em 1.25em 0.7em 0; }
+.report-key { overflow-x: auto; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
 /* Map: plain square controls and a bare popup (EventBox draws the box) */
-.event-popup .maplibregl-popup-content { padding: 0; border-radius: 0; box-shadow: 0 6px 20px rgb(59 18 48 / 0.18); }
+.event-popup .maplibregl-popup-content { padding: 0; border-radius: 0; background: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.6); }
+.event-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: #707070; }
+.event-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: #707070; }
+.event-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: #707070; }
+.event-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: #707070; }
 .event-popup { z-index: 2; }
-.maplibregl-ctrl-group.maplibregl-ctrl-group { border-radius: 0; box-shadow: none; border: 1px solid #bfaab8; }
+.maplibregl-ctrl-group.maplibregl-ctrl-group { border-radius: 0; box-shadow: none; border: 1px solid #707070; background: #1c1c1c; }
+.maplibregl-ctrl-group button + button { border-color: #707070; }
+.maplibregl-ctrl-group button:not(:disabled):hover { background-color: #2e2e2e; }
+.maplibregl-ctrl-group .maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.maplibregl-ctrl-attrib.maplibregl-ctrl-attrib.maplibregl-ctrl-attrib { background-color: #1c1c1c; color: #b8b8b8; }
+.maplibregl-ctrl-attrib.maplibregl-ctrl-attrib.maplibregl-ctrl-attrib a { color: #b8b8b8; }
 .maplibregl-ctrl-group button { width: 34px; height: 34px; }
+
+/* Battle */
+.arena-focus { @apply focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-arena-you; }
+.arena { @apply bg-arena text-arena-text; color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif; }
+.arena *, .arena *::before { border-color: #333333; }
+.arena .border-arena-you { border-color: #5b8cff; }
+.arena .border-arena-ai { border-color: #ffb04a; }
+.arena .border-transparent { border-color: transparent; }
+
+/* Motion: one curve, short, and only when something actually changed */
+@keyframes arena-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes arena-pop { 0% { opacity: 0; transform: translateY(14px) scale(0.92); } 12% { opacity: 1; transform: none; } 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-18px); } }
+@keyframes arena-left { from { opacity: 0; transform: translateX(-48px); } }
+@keyframes arena-right { from { opacity: 0; transform: translateX(48px); } }
+@keyframes arena-count { 0% { opacity: 0; transform: scale(1.7); } 25%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.8); } }
+@keyframes arena-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes arena-sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.arena-in { animation: arena-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.arena-pop { animation: arena-pop 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.arena-left { animation: arena-left 480ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.arena-right { animation: arena-right 480ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.arena-count { animation: arena-count 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.arena-draw { stroke-dasharray: 1; animation: arena-draw 1.1s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.arena-skeleton, .skeleton { position: relative; overflow: hidden; background: #171717; }
+.skeleton { background: #262626; }
+.arena-skeleton::after, .skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #262626, transparent); animation: arena-sheen 1.3s infinite; }
+.skeleton::after { background-image: linear-gradient(90deg, transparent, #383838, transparent); }
+@keyframes arena-reel { from { opacity: 0; transform: translateY(70%); } }
+.arena-reel { animation: arena-reel 90ms linear; }
+@keyframes arena-lock { 0% { transform: scale(1.06); } 60% { transform: scale(0.98); } 100% { transform: none; } }
+.arena-lock { animation: arena-lock 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* The AI's candle and its work */
+@keyframes bot-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes bot-bob { 50% { transform: translateY(-3%); } }
+@keyframes bot-vote { from { opacity: 0; filter: blur(3px); } }
+.bot { animation: bot-bob 3.2s ease-in-out infinite; }
+.bot-eyes { transition: transform 250ms; }
+.bot-eyes rect { transform-box: fill-box; transform-origin: center; animation: bot-blink 4.6s infinite; }
+.bot-vote { animation: bot-vote 260ms backwards; }
+@keyframes bot-line { from { opacity: 0; transform: translateY(8px); } }
+@keyframes bot-caret { 50% { opacity: 0; } }
+.bot-line { animation: bot-line 140ms ease-out; }
+.bot-caret { display: inline-block; width: 6px; height: 11px; margin-left: 4px; vertical-align: -1px; background: #ffb04a; animation: bot-caret 500ms steps(1) infinite; }
+
+/* Battle: the play and result screens */
+@keyframes stage-candle { from { opacity: 0; } }
+.stage-candle { animation: stage-candle 120ms linear backwards; }
+@keyframes race { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px -10px -10px 0); } }
+.race { animation: race 1.2s cubic-bezier(0.3, 0, 0.2, 1) both; }
+@keyframes race-end { from { opacity: 0; } }
+.race-end { animation: race-end 300ms 1s backwards; }
+
+/* Leaderboard: the podium grows once */
+@keyframes podium { from { transform: translateY(40%); opacity: 0; } }
+.podium { animation: podium 600ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+@keyframes shine { 0% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } to { background-position: 0% 0%; } }
+.shine { animation: shine 9s linear infinite; }

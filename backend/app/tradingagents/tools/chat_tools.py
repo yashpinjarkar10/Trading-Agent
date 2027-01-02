@@ -20,11 +20,16 @@ MAX_COMPARE_TICKERS = 4
 GENERAL_COMPARE_ANALYSTS = ("market", "fundamentals")
 
 
+def _report(symbol: str, analyst_type: str) -> str:
+    # The fixed phrase is for the Research page; the chat may quote this to people.
+    return run_single_analyst(symbol, analyst_type).replace("FINAL TRANSACTION PROPOSAL", "This analyst's call", 1)
+
+
 def _run_single_analyst_report(ticker: str, analyst_type: str) -> str:
     """Run an individual analyst sub-pipeline and format the markdown report."""
     try:
         normalized = resolve(ticker)
-        report = run_single_analyst(normalized, analyst_type)
+        report = _report(normalized, analyst_type)
         return f"## {analyst_type.title()} Analysis for {normalized}\n\n{report}"
     except Exception as exc:
         return f"Could not run {analyst_type} analysis for {ticker}: {explain(exc)[1]}"
@@ -35,7 +40,7 @@ def _run_compare_job(index: int, ticker: str, analyst_type: str) -> tuple[int, s
     normalized = ticker
     try:
         normalized = resolve(ticker)
-        report = run_single_analyst(normalized, analyst_type)
+        report = _report(normalized, analyst_type)
         return index, normalized, analyst_type, report
     except Exception as exc:
         return index, normalized, analyst_type, f"Could not analyze {ticker}: {explain(exc)[1]}"

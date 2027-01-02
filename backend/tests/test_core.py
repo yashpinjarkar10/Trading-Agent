@@ -144,3 +144,46 @@ def test_chat_tries_again_when_gemini_is_busy(monkeypatch):
     graph = chat_graph.create_chat_graph(MemorySaver())
     result = graph.invoke({"messages": [HumanMessage("hi")]}, {"configurable": {"thread_id": "t"}})
     assert result["messages"][-1].content == "ok" and len(tries) == 3
+
+
+def test_every_report_gets_one_call():
+    from app.tradingagents.single_analyst_graph import with_call
+
+    def never(question):
+        raise AssertionError("asked although the report has a call")
+
+    top = "FINAL TRANSACTION PROPOSAL: **SELL**\n\n"
+    assert with_call("FINAL TRANSACTION PROPOSAL: **SELL**\n\n## Trend\nDown.", never) == top + "## Trend\nDown."
+    # At the end, repeated, or sharing a line with the text
+    assert with_call("## Trend\nDown.\n\n**FINAL TRANSACTION PROPOSAL: SELL**", never) == top + "## Trend\nDown."
+    assert with_call("FINAL TRANSACTION PROPOSAL: **SELL** It fell.", never) == top + "It fell."
+    # Missing, or the prompt's own wording copied out: ask once
+    assert with_call("It fell.", lambda q: "**Sell**") == top + "It fell."
+    for copied in ("**BUY/HOLD/SELL**", "**BUY** or **HOLD** or **SELL**"):
+        assert with_call(f"FINAL TRANSACTION PROPOSAL: {copied}\n\nIt fell.", lambda q: "SELL") == top + "It fell."
+    # No answer, or an unclear one: keep the report, never invent a call
+    assert with_call("It fell.", lambda q: "BUY or SELL") == "It fell."
+    assert with_call("It fell.", lambda q: 1 / 0) == "It fell."
+
+
+def test_analysts_are_told_to_make_a_call(monkeypatch):
+    from app.tradingagents import single_analyst_graph as single
+
+    seen = []
+
+    def analyst(state):
+        seen.append(state["messages"][0].content)
+        return {"messages": [AIMessage("Calm.")], "sentiment_report": "Calm."}
+
+    class Gemini:
+        def __init__(self, **kwargs):
+            pass
+
+        def invoke(self, question):
+            return AIMessage("HOLD")
+
+    monkeypatch.setattr(single, "ChatGoogleGenerativeAI", Gemini)
+    monkeypatch.setattr(single, "create_sentiment_analyst", lambda llm: analyst)
+    monkeypatch.setattr(single, "spend", lambda units: None)
+    assert single.run_single_analyst("TEST", "sentiment", fresh=True) == "FINAL TRANSACTION PROPOSAL: **HOLD**\n\nCalm."
+    assert seen[0].startswith("TEST") and "Always make a call" in seen[0]

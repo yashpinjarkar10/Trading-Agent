@@ -36,6 +36,19 @@ export default function RecentList({ events, selectedId, onSelect }) {
   );
 }
 
+export function RecentListSkeleton() {
+  return (
+    <div aria-hidden="true" className="h-full overflow-hidden divide-y">
+      {Array.from({ length: 12 }, (_, i) => (
+        <div key={i} className="px-4 py-3 border-l-4 space-y-2">
+          <div className="skeleton h-4 rounded" />
+          <div className="skeleton h-3.5 w-1/2 rounded" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function when(iso) {
   const minutes = Math.round((Date.now() - new Date(iso)) / 60000);
   const text = (n, unit) => new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-n, unit);
