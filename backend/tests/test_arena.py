@@ -499,3 +499,31 @@ def test_demo_players_only_see_what_a_person_would(monkeypatch, tmp_path):
     assert seen[0] == market.CONTEXT and seen == sorted(set(seen))  # one more bar each time, never the future
     with store._db() as db:
         assert db.execute("SELECT count(*) FROM battles WHERE status = 'done' AND player LIKE 'demo-%'").fetchone()[0] == 1
+
+
+def test_demo_players_fill_todays_chart_a_few_at_a_time(monkeypatch, tmp_path):
+    import math
+
+    from app.arena import demo
+    monkeypatch.setattr(store.settings, "ARENA_DB_PATH", str(tmp_path / "arena.sqlite"))
+    rows = [[1_500_000_000 + i * 3600, *(50 + 4 * math.sin(i / 9) + x for x in (0, 0.4, -0.4, 0.2 * math.cos(i))), 100 + i % 7] for i in range(700)]
+    monkeypatch.setattr(market, "_load", lambda symbol, timeframe: ("Test", rows))
+    monkeypatch.setattr(demo.time, "sleep", lambda s: None)
+
+    def dailies():
+        with store._db() as db:
+            return db.execute("SELECT player, window, ranked FROM battles WHERE day = ? AND status = 'done'", (store.today().isoformat(),)).fetchall()
+
+    for _ in range(5):
+        demo.turn()
+    assert len(dailies()) == 3  # the rest wait, and normal battles go on
+    for n in (4, 5, 6, 6):  # an hour later, and so on, but never more than six
+        with store._db(write=True) as db:
+            db.execute("UPDATE battles SET created = '2000-01-01T00:00:00Z'")
+        demo.turn()
+        assert len(dailies()) == n
+    found = dailies()
+    assert len({r["player"] for r in found}) == 6 and len({r["window"] for r in found}) == 1 and not any(r["ranked"] for r in found)
+    # A visitor sees who played and how they did, but not which market it was.
+    daily = store.lobby(None)["daily"]
+    assert len(daily["results"]) == 6 and all(r["name"] is None for r in daily["results"])

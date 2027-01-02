@@ -10,6 +10,7 @@ are whatever they earn. They leave the board once enough people are ranked.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import time
 from datetime import timedelta
@@ -21,6 +22,8 @@ from app.arena.engine import C, MIN_STOP
 logger = logging.getLogger(__name__)
 
 REST = timedelta(hours=2)  # between battles, once everyone has played their first ones
+DAILY = 6                  # of them play today's chart: three at once, then one an hour
+DAILY_AT_ONCE, DAILY_REST = 3, timedelta(hours=1)
 CHUNK = 5                  # bars played per database write, so visitors never wait long
 
 # first: battles to play on arrival. likes: how much each check counts (default 1).
@@ -67,12 +70,12 @@ def _join() -> None:
                        (p["id"], f"{p['name']} {p['id'][-2:]}" if taken else p["name"], store.START_ELO, store.START_ELO, store._text(store._now())))
 
 
-def play(style: dict) -> str:
+def play(style: dict, daily: bool = False) -> str:
     """One battle from start to finish, or the rest of one a restart cut short."""
     with store._db() as db:
         me = db.execute("SELECT * FROM players WHERE id = ?", (style["id"],)).fetchone()
         open_ = db.execute("SELECT id FROM battles WHERE player = ? AND status = 'active'", (style["id"],)).fetchone()
-    id = open_["id"] if open_ else store.start(me, None, None, style["time"], style["preset"], None, False)
+    id = open_["id"] if open_ else store.start(me, None, None, style["time"], style["preset"], None, daily)
     done = False
     while not done:
         with store._db(write=True) as db:
@@ -96,13 +99,28 @@ def play(style: dict) -> str:
     return id
 
 
+def _next_daily() -> dict | None:
+    """Who should play today's chart now. Different players each day, one try each, like everyone."""
+    day = store.today().isoformat()
+    chosen = sorted(PLAYERS, key=lambda p: hashlib.sha256(f"{day}{p['id']}".encode()).digest())[:DAILY]
+    with store._db() as db:
+        played = {r["player"]: r["created"] for r in db.execute("SELECT player, created FROM battles WHERE day = ? AND player LIKE 'demo-%'", (day,))}
+    left = [p for p in chosen if p["id"] not in played]
+    if left and (len(played) < DAILY_AT_ONCE or max(played.values()) < store._text(store._now() - DAILY_REST)):
+        return left[0]
+    return None
+
+
 def turn() -> bool:
     """Let the right player play, if it's time. True while first battles remain."""
     _join()
     if store.ranked_people() >= store.DEMO_LEAVES_AT:
         return False
+    if today := _next_daily():
+        play(today, daily=True)
+        return True
     with store._db() as db:
-        seen = {r["player"]: r for r in db.execute("SELECT player, count(*) AS n, max(created) AS last FROM battles WHERE player LIKE 'demo-%' GROUP BY player")}
+        seen = {r["player"]: r for r in db.execute("SELECT player, count(*) AS n, max(created) AS last FROM battles WHERE player LIKE 'demo-%' AND day IS NULL GROUP BY player")}
     count = {p["id"]: seen[p["id"]]["n"] if p["id"] in seen else 0 for p in PLAYERS}
     fresh = [p for p in PLAYERS if count[p["id"]] < p["first"]]
     if fresh:
