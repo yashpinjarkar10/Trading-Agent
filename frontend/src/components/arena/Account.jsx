@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { arenaAPI, errorText, getKey } from '../../services/arena';
+import { arenaAPI, errorText, usesGoogle } from '../../services/arena';
 import { Btn, NameField, Notice } from './bits';
 import { resetSettings } from './settings';
 
@@ -12,6 +12,8 @@ export const useAccount = () => useQuery({ queryKey: ['arena', 'account'], query
 export function SignInDialog({ clientId, onDone, onClose }) {
   const ref = useRef(null);
   const client = useQueryClient();
+  const again = usesGoogle();
+  const guest = Boolean(useAccount()?.player) && !again;
   const [credential, setCredential] = useState(null);
   const [step, setStep] = useState({ status: 'start' });
   const [name, setName] = useState('');
@@ -39,8 +41,8 @@ export function SignInDialog({ clientId, onDone, onClose }) {
     <dialog ref={ref} onClose={onClose} aria-labelledby="sign-in-title" className="w-[min(26rem,calc(100vw-2rem))] rounded border border-arena-line bg-arena-panel text-arena-text font-sans p-6 backdrop:bg-black/70">
       {step.status === 'start' && (
         <>
-          <h2 id="sign-in-title" className="text-xl font-bold">{getKey() ? 'Save your player' : 'Sign in'}</h2>
-          <p className="mt-1 text-arena-muted">{getKey() ? 'Keep your name, rating and battles, and play on any device.' : 'Get your player back, or make a new one.'} Others only see your player name, never your email.</p>
+          <h2 id="sign-in-title" className="text-xl font-bold">{again ? 'Sign in again' : guest ? 'Save your player' : 'Sign in'}</h2>
+          <p className="mt-1 text-arena-muted">{again ? 'You were signed out. Use the same Google account to carry on.' : guest ? 'Keep your name, rating and battles, and play on any device.' : 'Get your player back, or make a new one.'} Others only see your player name, never your email.</p>
           {/* Google draws a white box around its button on dark pages unless this part is light. */}
           <div className="mt-5 min-h-[44px] flex justify-center" style={{ colorScheme: 'light' }} aria-busy={busy}>
             {busy ? <p role="status" className="text-arena-muted leading-[44px]">Signing you in</p> : (

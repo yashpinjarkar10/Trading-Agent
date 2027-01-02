@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { arenaAPI, errorText, getKey } from '../services/arena';
+import { arenaAPI, errorText, getKey, usesGoogle } from '../services/arena';
 import { cn } from '../utils/cn';
 import { SignInDialog, useAccount } from '../components/arena/Account';
 import BattleResult from '../components/arena/BattleResult';
@@ -28,6 +28,14 @@ export default function ArenaPage({ path, go }) {
   const top = useRef(null);
   useEffect(() => { top.current?.scrollIntoView(); setError(''); }, [path]);
 
+  // The top bar must not go on showing someone the server no longer knows.
+  const forgotten = Boolean(lobby.data && !me && account?.player);
+  useEffect(() => { if (forgotten) client.invalidateQueries({ queryKey: ['arena', 'account'] }); }, [forgotten, client]);
+
+  const askWho = (body) => {
+    if (usesGoogle() && account?.google_client_id) setSigning(() => () => begin(body));
+    else setWaiting(body);
+  };
   const begin = async (body) => {
     setBusy(true);
     setError('');
@@ -35,11 +43,11 @@ export default function ArenaPage({ path, go }) {
       go(await arenaAPI.start(body));
       client.invalidateQueries({ queryKey: ['arena', 'lobby'] });
     } catch (err) {
-      if (err.response?.status === 401) setWaiting(body);
+      if (err.response?.status === 401) { client.invalidateQueries({ queryKey: ['arena', 'account'] }); askWho(body); }
       else setError(errorText(err));
     } finally { setBusy(false); }
   };
-  const start = (body) => (getKey() ? begin(body) : setWaiting(body));
+  const start = (body) => (getKey() ? begin(body) : askWho(body));
 
   return (
     <div className="arena min-h-[calc(100vh-6.25rem)] sm:min-h-[calc(100vh-3.5rem)]" ref={top}>
