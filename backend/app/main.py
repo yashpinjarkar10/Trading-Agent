@@ -8,6 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
+from app.arena import demo
+from app.arena.backup import keep_saving, open_backup
 from app.arena.routes import router as arena_router
 from app.config.settings import settings
 from app.events.routes import router as events_router
@@ -26,13 +28,25 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Application lifespan manager for startup and shutdown events."""
     logger.info("Starting %s v%s...", settings.APP_TITLE, settings.APP_VERSION)
+    # Before anything opens the database: it may have to come back from the copy.
+    backup = await asyncio.to_thread(open_backup)
     async with open_chat_graph() as chat_graph:
         app.state.chat_graph = chat_graph
-        events_task = asyncio.create_task(keep_fresh())
+        tasks = [asyncio.create_task(keep_fresh())]
+        if backup:
+            tasks.append(asyncio.create_task(keep_saving(backup)))
+        if settings.DEMO_PLAYERS:
+            tasks.append(asyncio.create_task(demo.keep_playing()))
         try:
             yield
         finally:
-            events_task.cancel()
+            for task in tasks:
+                task.cancel()
+            if backup:
+                try:
+                    await asyncio.to_thread(backup.save)
+                except Exception:
+                    logger.exception("Battle: the last backup failed")
     logger.info("Shutting down %s...", settings.APP_TITLE)
 
 

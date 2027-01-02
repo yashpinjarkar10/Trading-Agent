@@ -36,6 +36,7 @@ PRESETS = {
 }
 DAILY_TIMEFRAME = "1h"
 MAX_BATTLES_A_DAY = 100
+DEMO_LEAVES_AT = 12  # ranked people. From then on the board is theirs alone
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS players (
@@ -519,10 +520,16 @@ def _score(db, since: str = "", until: str = "9") -> dict:
     return {"humans": found.get("you", 0), "ai": found.get("ai", 0), "draws": found.get("draw", 0)}
 
 
+def ranked_people() -> int:
+    with _db() as db:
+        return db.execute("SELECT count(DISTINCT b.player) FROM battles b JOIN players p ON p.id = b.player WHERE p.kind = 'human' AND b.elo_after IS NOT NULL").fetchone()[0]
+
+
 def leaderboard(period: str = "all", limit: int = 100, shift: int = 0) -> list[dict]:
-    """People, ranked from their first rated battle. Today's AI sits among them as the mark to beat, without a rank; its older versions are left out. `all` ranks by rating, `season` by rating won this month."""
+    """People, ranked from their first rated battle. Today's AI sits among them as the mark to beat, without a rank; its older versions are left out. Demo players fill the board until enough people are on it. `all` ranks by rating, `season` by rating won this month."""
     _, since, until = _season(shift) if period == "season" else ("", "", "9")
     order = "gained DESC" if period == "season" else "p.elo DESC"
+    kinds = "('human')" if ranked_people() >= DEMO_LEAVES_AT else "('human', 'demo')"
     with _db() as db:
         rows = db.execute(f"""
             WITH results AS (
@@ -531,16 +538,16 @@ def leaderboard(period: str = "all", limit: int = 100, shift: int = 0) -> list[d
                 SELECT ai, winner = 'ai', winner = 'you', ai_pct, ai_change, ended FROM battles WHERE status = 'done' AND ranked AND winner != 'none'
             )
             SELECT p.id, p.name, p.kind, p.elo, count(*) AS battles, sum(won) AS wins, sum(lost) AS losses, avg(pct) AS average, max(pct) AS best, sum(gained) AS gained
-            FROM results r JOIN players p ON p.id = r.who WHERE r.ended >= ? AND r.ended < ? AND (p.kind = 'human' OR p.id = ?)
+            FROM results r JOIN players p ON p.id = r.who WHERE r.ended >= ? AND r.ended < ? AND (p.kind IN {kinds} OR p.id = ?)
             GROUP BY p.id ORDER BY {order}, best DESC, wins DESC, p.created, p.rowid LIMIT ?""", (since, until, BOT["id"], limit)).fetchall()
-    people = [r["id"] for r in rows if r["kind"] == "human"]
-    return [{"rank": people.index(r["id"]) + 1 if r["kind"] == "human" else None, "id": r["id"], "name": r["name"], "kind": r["kind"], "elo": round(r["elo"]), "tier": tier(r["elo"])["name"],
+    people = [r["id"] for r in rows if r["kind"] != "ai"]
+    return [{"rank": people.index(r["id"]) + 1 if r["kind"] != "ai" else None, "id": r["id"], "name": r["name"], "kind": "ai" if r["kind"] == "ai" else "human", "elo": round(r["elo"]), "tier": tier(r["elo"])["name"],
              "battles": r["battles"], "wins": r["wins"], "losses": r["losses"], "draws": r["battles"] - r["wins"] - r["losses"],
              "average": r["average"], "best": r["best"], "gained": round(r["gained"])} for r in rows]
 
 
 def _people(period: str, count: int, shift: int = 0) -> list[dict]:
-    return [r for r in leaderboard(period, count + 1, shift) if r["kind"] == "human"][:count]
+    return [r for r in leaderboard(period, count + 1, shift) if r["kind"] != "ai"][:count]
 
 
 def end_abandoned() -> None:

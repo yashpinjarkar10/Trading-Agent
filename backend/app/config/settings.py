@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     # Battle: players, battles and ratings. Needs a disk that survives restarts
     ARENA_DB_PATH: str = "data/arena.sqlite"
 
+    # A folder that survives restarts, for copies of that file. Empty: no copies
+    BACKUP_DIR: str = ""
+    # Sample players for showing the site before it has visitors. Keep off at launch
+    DEMO_PLAYERS: bool = False
+
     # Sign in with Google. Empty: everyone plays as a guest
     GOOGLE_CLIENT_ID: str = ""
 

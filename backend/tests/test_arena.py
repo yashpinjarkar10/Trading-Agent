@@ -444,3 +444,58 @@ def test_a_file_from_before_pictures_still_works(client, google):
         db.execute("CREATE TABLE identities (provider TEXT NOT NULL, subject TEXT NOT NULL, player TEXT NOT NULL, email TEXT, created TEXT NOT NULL, last_sign_in TEXT NOT NULL, PRIMARY KEY (provider, subject))")
     key = _google(client, "g-asha", name="Asha").json()["key"]
     assert client.get("/api/arena/account", headers=_as(key)).json()["picture"] == "https://pics.example.com/g-asha"
+
+
+# Backup and demo players
+
+def _closed_wal(path):
+    import sqlite3
+    return sqlite3.connect(path).execute("SELECT count(*) FROM players WHERE kind = 'human'").fetchone()[0]
+
+
+def test_battles_survive_a_wiped_disk(monkeypatch, tmp_path):
+    from app.arena.backup import Backup
+    bucket = tmp_path / "bucket"
+    bucket.mkdir()
+
+    def server(n):
+        monkeypatch.setattr(store.settings, "ARENA_DB_PATH", str(tmp_path / f"disk{n}" / "arena.sqlite"))
+        backup = Backup(store.settings.ARENA_DB_PATH, str(bucket))
+        backup.start()
+        return backup
+
+    first = server(1)
+    key = store.create_player("Asha")["key"]
+    assert first.save() and not first.save()  # unchanged: nothing to copy
+    second = server(2)
+    assert store.find_player(key)["name"] == "Asha"
+    store.create_player("Bela")
+    assert second.save()
+    # The old server is shutting down and must not write over the new one's copy.
+    assert not first.save() and _closed_wal(bucket / "arena.sqlite") == 2
+    # A broken newest copy: the one from today is used.
+    (bucket / "arena.sqlite").write_bytes(b"broken")
+    server(3)
+    assert store.find_player(key)
+    # Nothing readable: refuse, so good copies are never replaced by an empty file.
+    for copy in bucket.glob("*.sqlite"):
+        copy.write_bytes(b"broken")
+    with pytest.raises(RuntimeError):
+        server(4)
+
+
+def test_demo_players_only_see_what_a_person_would(monkeypatch, tmp_path):
+    import math
+
+    from app.arena import demo
+    monkeypatch.setattr(store.settings, "ARENA_DB_PATH", str(tmp_path / "arena.sqlite"))
+    rows = [[1_500_000_000 + i * 3600, *(50 + 4 * math.sin(i / 9) + x for x in (0, 0.4, -0.4, 0.2 * math.cos(i))), 100 + i % 7] for i in range(700)]
+    monkeypatch.setattr(market, "_load", lambda symbol, timeframe: ("Test", rows))
+    monkeypatch.setattr(demo.time, "sleep", lambda s: None)
+    seen = []
+    real = demo.move
+    monkeypatch.setattr(demo, "move", lambda style, bars, me, rules: seen.append(len(bars)) or real(style, bars, me, rules))
+    assert demo.turn()
+    assert seen[0] == market.CONTEXT and seen == sorted(set(seen))  # one more bar each time, never the future
+    with store._db() as db:
+        assert db.execute("SELECT count(*) FROM battles WHERE status = 'done' AND player LIKE 'demo-%'").fetchone()[0] == 1
